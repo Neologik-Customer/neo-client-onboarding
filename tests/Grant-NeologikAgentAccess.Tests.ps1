@@ -1349,6 +1349,28 @@ Context 'The mailbox grants file (step 2), when <Reading>' -ForEach @(
         ($script:Console -join "`n") | Should -Match 'uses the existing management scope'
     }
 
+    It 'reuses no management scope of another mailbox whose address holds the address of the mailbox (project#4025)' {
+        # The management scope of uksales@contoso.com and a management scope of two mailboxes
+        # both hold the text sales@contoso.com. Neither restricts to exactly sales@contoso.com.
+        $script:Tenant.Exchange.Scopes += @{ Name = 'Scope-uk-sales'; RecipientFilter = "PrimarySmtpAddress -eq 'uksales@contoso.com'" }
+        $script:Tenant.Exchange.Scopes += @{ Name = 'Scope-sales-team'; RecipientFilter = "PrimarySmtpAddress -eq 'sales@contoso.com' -or PrimarySmtpAddress -eq 'it@contoso.com'" }
+        $file = New-MailboxFile -Entries @(@{ IdentityAppId = $script:Ids.MailboxAppId; IdentityObjectId = $script:Ids.MailboxObjectId; Mailbox = 'sales@contoso.com'; DisplayName = 'neo-sales' })
+        $code = Invoke-Run @{ MailboxGrantsFile = $file }
+        $code | Should -Be 0
+        Get-SummaryResult 'Mailbox grant: sales@contoso.com for neo-sales' | Should -Be 'Granted: 3 role(s) added'
+        Should -Invoke New-ManagementScope -Times 1 -Exactly -ParameterFilter { $Name -eq 'Scope-neo-sales' -and $RecipientRestrictionFilter -eq "PrimarySmtpAddress -eq 'sales@contoso.com'" }
+        Should -Invoke New-ManagementRoleAssignment -Times 3 -Exactly -ParameterFilter { $CustomResourceScope -eq 'Scope-neo-sales' }
+        ($script:Console -join "`n") | Should -Not -Match 'uses the existing management scope'
+    }
+
+    It 'reuses an existing scope whose filter differs only in case and white space (project#4025)' {
+        $script:Tenant.Exchange.Scopes += @{ Name = 'Scope-email-monitor'; RecipientFilter = "primarysmtpaddress  -EQ   'Support@Contoso.com' " }
+        $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile) }
+        $code | Should -Be 0
+        Should -Invoke New-ManagementScope -Times 0
+        Should -Invoke New-ManagementRoleAssignment -Times 3 -Exactly -ParameterFilter { $CustomResourceScope -eq 'Scope-email-monitor' }
+    }
+
     It 'reports PENDING while Exchange has not propagated the grant' {
         $script:Tenant.Exchange.InScope = $false
         $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile) }

@@ -2082,6 +2082,16 @@ function Select-NeologikExchangeObjectByName {
     return $null
 }
 
+function Test-NeologikMailboxScopeFilter {
+    # Returns $true when the recipient filter of a management scope is exactly the filter
+    # that the script creates for the mailbox. The comparison ignores case and the amount
+    # of white space. A filter that names another mailbox, or more than one mailbox, never
+    # counts. Example: the filter of uksales@contoso.com never counts for the mailbox
+    # sales@contoso.com.
+    param([string]$Filter, [Parameter(Mandatory)][string]$Expected)
+    return ((($Filter -replace '\s+', ' ').Trim()) -ieq (($Expected -replace '\s+', ' ').Trim()))
+}
+
 function Get-NeologikExchangeServicePrincipal {
     <#
     Returns the Exchange service principal of an identity: the record by which Exchange
@@ -2110,8 +2120,9 @@ function Grant-NeologikMailboxAccess {
       3. The roles Application Mail.Read, Application Mail.ReadWrite and
          Application Mail.Send on that management scope.
     Exchange Online refuses a second management scope with the same recipient
-    filter. The function uses an existing management scope that names the mailbox,
-    whatever the name of the management scope.
+    filter. The function uses an existing management scope whose recipient filter is
+    exactly the filter that the function creates, whatever the name of the management
+    scope. A management scope with any other filter counts as absent.
     #>
     param(
         [Parameter(Mandatory)][string]$IdentityAppId,
@@ -2133,16 +2144,20 @@ function Grant-NeologikMailboxAccess {
             }
         }
         $scopeName = "Scope-$DisplayName"
+        # The one recipient filter that the script creates and reuses: exactly the mailbox.
+        $scopeFilter = "PrimarySmtpAddress -eq '$Mailbox'"
         $scope = $null
         try { $scope = Select-NeologikExchangeObjectByName -Objects @(Get-ManagementScope -Identity $scopeName -ErrorAction SilentlyContinue) -Name $scopeName } catch { $scope = $null }
         if (-not $scope) {
-            $scope = @(Get-ManagementScope -ErrorAction Stop | Where-Object { [string](Get-NeologikProperty $_ 'RecipientFilter' '') -like "*$Mailbox*" }) | Select-Object -First 1
+            $scope = @(Get-ManagementScope -ErrorAction Stop | Where-Object {
+                    Test-NeologikMailboxScopeFilter -Filter ([string](Get-NeologikProperty $_ 'RecipientFilter' '')) -Expected $scopeFilter
+                }) | Select-Object -First 1
             if ($scope) { Write-Log "  The script uses the existing management scope '$($scope.Name)'. The management scope has the same recipient filter" -Level Info }
         }
         if (-not $scope) {
             if ($verify) { $pending += "management scope $scopeName" }
             else {
-                $scope = Invoke-NeologikWrite -Command 'New-ManagementScope' -Parameters @{ Name = $scopeName; RecipientRestrictionFilter = "PrimarySmtpAddress -eq '$Mailbox'" }
+                $scope = Invoke-NeologikWrite -Command 'New-ManagementScope' -Parameters @{ Name = $scopeName; RecipientRestrictionFilter = $scopeFilter }
                 Write-Log "  The script created the management scope $scopeName" -Level Success
             }
         }
