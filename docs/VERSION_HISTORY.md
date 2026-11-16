@@ -13,6 +13,7 @@ This document lists the versions of the Neologik onboarding kit. For each versio
 ## Contents
 
 1. [Scripts in this version](#scripts-in-this-version)
+2. [Version 5.2.1](#version-521)
 2. [Version 5.2.0](#version-520)
 2. [Version 5.1.14](#version-5114)
 2. [Version 5.1.13](#version-5113)
@@ -59,12 +60,25 @@ The table shows the version that each script reports.
 
 | Script | Version of the script | Purpose |
 |---|---|---|
-| `Install-NeologikEnvironment.ps1` | v5.2.0 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
-| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.0 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
+| `Install-NeologikEnvironment.ps1` | v5.2.1 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
+| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.1 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
 | `Export-NeologikCertificate.ps1` | 1.1 | Builds the PFX file for the TLS certificate of the environment, on the workstation |
 | `Register-NeologikResourceProviders.ps1` | 1.0 | Confirms the Azure resource provider registrations on the subscription |
 | `Upgrade-TeamsAppInstallations.ps1` | v0.2.3 | Upgrades the Neologik Teams app that each user has installed to the latest version in the Teams app catalogue |
 | `Remove-NeologikDirectoryObjects.ps1` | 1.1 | Deletes the directory objects of one environment, after the administrator confirms the list |
+
+## Version 5.2.1
+
+**Date**: 2026-11-16
+
+This version is on the line of Neologik Platform v5.2. The grants script acts only on the Exchange Online objects that each lookup names. No step of the onboarding script changes.
+
+| Item | Change |
+|---|---|
+| `Grant-NeologikAgentAccess.ps1` | Each lookup in Exchange Online keeps only the object that the lookup names. Microsoft documents that Exchange Online can answer the lookup of a value that names no object with every object of that kind. The grants script keeps only the Exchange service principal with the client id of the identity, and only the role assignments of that Exchange service principal. The grants script keeps only the management scope or the role assignment with the exact name. Before this version, the grants script used the whole answer. A second run with `-RemoveLegacyGrantAppIds`, after the identity was gone, could then remove the role assignments of an email channel |
+| `Grant-NeologikAgentAccess.ps1` | When the lookup of a management scope or a role assignment finds no object with the exact name, the grants script creates the object. Before this version, an answer that held other objects could stop the grants script from creating the object |
+| `Grant-NeologikAgentAccess.ps1` | When Exchange Online holds more than one Exchange service principal with the client id of an identity, the grants script changes nothing for the identity. The summary reports the item as `FAILED` |
+| `Install-NeologikEnvironment.ps1` and `Grant-NeologikAgentAccess.ps1` | The version of the onboarding kit is v5.2.1 |
 
 ## Version 5.2.0
 
