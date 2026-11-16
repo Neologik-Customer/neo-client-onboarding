@@ -285,7 +285,7 @@ $script:Summary = @()
 $script:State = @{}
 # The version of the onboarding kit that ships the script. The header, the log file
 # and the summary file name the version.
-$script:KitVersion = 'v5.2.0'
+$script:KitVersion = 'v5.2.1'
 # The log file of the run. The script writes every message to the log file from the
 # first line. The reason a run ended before its steps, for the summary file.
 $script:LogFile = $null
@@ -2067,10 +2067,104 @@ function Grant-NeologikComponentGraphRole {
 }
 
 # ----- Mailbox grants for email channels ----------------------------------------
+# Microsoft documents that a Get- command of Exchange Online can answer a value of
+# -Identity that names no object with every object of that kind, as if the command
+# named no identity. Each lookup below keeps only the object that the lookup names.
+# When the answer holds no such object, the script treats the object as absent, and the
+# answer never leads to a removal.
+
+function Select-NeologikExchangeObjectByName {
+    # Returns the one object whose Name is the name that the lookup asked for. Returns
+    # $null when the answer holds no such object, or more than one.
+    param($Objects, [Parameter(Mandatory)][string]$Name)
+    $matching = @(@($Objects) | Where-Object { $null -ne $_ -and [string](Get-NeologikProperty $_ 'Name' '') -eq $Name })
+    if ($matching.Count -eq 1) { return $matching[0] }
+    return $null
+}
+
+function Test-NeologikMailboxScopeFilter {
+    # Returns $true when the recipient filter of a management scope is exactly the filter
+    # that the script creates for the mailbox. The comparison ignores case and the amount
+    # of white space. A filter that names another mailbox, or more than one mailbox, never
+    # counts. Example: the filter of uksales@contoso.com never counts for the mailbox
+    # sales@contoso.com.
+    param([string]$Filter, [Parameter(Mandatory)][string]$Expected)
+    return ((($Filter -replace '\s+', ' ').Trim()) -ieq (($Expected -replace '\s+', ' ').Trim()))
+}
 
 function Get-NeologikExchangeServicePrincipal {
-    param([string]$Identity)
-    try { return (Get-ServicePrincipal -Identity $Identity -ErrorAction SilentlyContinue) } catch { return $null }
+    <#
+    Returns the Exchange service principal of an identity: the record by which Exchange
+    Online knows the identity. Returns $null when Exchange Online holds no such record,
+    and when the read fails. The function keeps only the record whose AppId is the client
+    id. Throws when Exchange Online holds more than one record with the client id, so that
+    neither a grant nor a removal acts on such an answer.
+    #>
+    param([Parameter(Mandatory)][string]$ClientId)
+    $found = @()
+    try { $found = @(Get-ServicePrincipal -Identity $ClientId -ErrorAction SilentlyContinue) } catch { return $null }
+    $matching = @($found | Where-Object { $null -ne $_ -and [string](Get-NeologikProperty $_ 'AppId' '') -eq $ClientId })
+    if ($matching.Count -gt 1) {
+        throw "Exchange Online holds $($matching.Count) Exchange service principals with the client id $ClientId. The script changes nothing for the identity"
+    }
+    if ($matching.Count -eq 1) { return $matching[0] }
+    return $null
+}
+
+function Select-NeologikMailboxScope {
+    # Returns the management scope of the mailbox: a scope whose recipient filter is
+    # exactly the filter of the mailbox, whatever the name of the scope. The scope named
+    # PreferredName comes first. Returns $null when no management scope has that filter.
+    param($Scopes, [Parameter(Mandatory)][string]$Filter, [Parameter(Mandatory)][string]$PreferredName)
+    $matching = @(@($Scopes) | Where-Object {
+            $null -ne $_ -and (Test-NeologikMailboxScopeFilter -Filter ([string](Get-NeologikProperty $_ 'RecipientFilter' '')) -Expected $Filter)
+        })
+    $named = @($matching | Where-Object { [string](Get-NeologikProperty $_ 'Name' '') -eq $PreferredName })
+    if ($named.Count -gt 0) { return $named[0] }
+    if ($matching.Count -gt 0) { return $matching[0] }
+    return $null
+}
+
+function Get-NeologikFreeScopeName {
+    <#
+    Returns a name for a new management scope that no management scope of the organisation
+    holds: BaseName when the name is free, otherwise BaseName with -2, -3 and so on.
+    Exchange Online accepts a management scope name of up to 64 characters, so the
+    function shortens BaseName before the number when the name would be longer.
+    Example: Scope-neo-sales holds the filter of an earlier mailbox, so the function
+    returns Scope-neo-sales-2.
+    #>
+    param($Scopes, [Parameter(Mandatory)][string]$BaseName)
+    $taken = @(@($Scopes) | ForEach-Object { [string](Get-NeologikProperty $_ 'Name' '') } | Where-Object { $_ })
+    if ($taken -notcontains $BaseName) { return $BaseName }
+    for ($number = 2; $number -lt 1000; $number++) {
+        $tail = "-$number"
+        $stem = $BaseName
+        if ($stem.Length + $tail.Length -gt 64) { $stem = $stem.Substring(0, 64 - $tail.Length) }
+        if ($taken -notcontains ($stem + $tail)) { return ($stem + $tail) }
+    }
+    throw "Exchange Online holds no free name for a management scope that starts with $BaseName"
+}
+
+function Get-NeologikAssignmentScopeName {
+    # Returns the management scope that a role assignment of an application points at, as
+    # Exchange Online names the scope in CustomResourceScope or in CustomRecipientWriteScope.
+    # Returns '' when the answer names no scope.
+    param($Assignment)
+    foreach ($property in @('CustomResourceScope', 'CustomRecipientWriteScope')) {
+        $value = [string](Get-NeologikProperty $Assignment $property '')
+        if ($value) { return $value }
+    }
+    return ''
+}
+
+function Test-NeologikScopeIdentifier {
+    # Returns $true when a value names the management scope: the name, the identity, the
+    # distinguished name or the GUID of the management scope.
+    param($Scope, [string]$Value)
+    if (-not $Value -or $null -eq $Scope) { return $false }
+    $ids = @(@('Name', 'Identity', 'DistinguishedName', 'Guid') | ForEach-Object { [string](Get-NeologikProperty $Scope $_ '') } | Where-Object { $_ })
+    return ($ids -contains $Value)
 }
 
 function Grant-NeologikMailboxAccess {
@@ -2078,12 +2172,23 @@ function Grant-NeologikMailboxAccess {
     Grants access to one mailbox with the role based access control for
     applications of Exchange Online. The grant has three parts.
       1. The Exchange service principal of the identity of the email channel.
-      2. A management scope whose recipient filter names the mailbox.
+      2. A management scope whose recipient filter names exactly the mailbox.
       3. The roles Application Mail.Read, Application Mail.ReadWrite and
          Application Mail.Send on that management scope.
     Exchange Online refuses a second management scope with the same recipient
-    filter. The function uses an existing management scope that names the mailbox,
-    whatever the name of the management scope.
+    filter. The function uses the management scope whose recipient filter is exactly
+    the filter that the function creates, whatever the name of the management scope,
+    and Scope-<identity name> first. A management scope with any other filter counts
+    as absent. When no management scope has the filter, the function creates one,
+    under Scope-<identity name> when that name is free.
+    When the mailbox of an email channel changes, the role assignments of the identity
+    still point at the management scope of the earlier mailbox. The function moves each
+    such role assignment to the management scope of the mailbox, so the identity loses
+    the earlier mailbox. The function never changes or removes a management scope.
+    Example: the mailbox of an email channel changes from sales@contoso.com to
+    contracts@contoso.com. Scope-<identity name> names sales@contoso.com, so the
+    function creates Scope-<identity name>-2 for contracts@contoso.com, and moves the
+    three role assignments to that management scope.
     #>
     param(
         [Parameter(Mandatory)][string]$IdentityAppId,
@@ -2096,7 +2201,7 @@ function Grant-NeologikMailboxAccess {
     try {
         # In a run with -Verify the function reports every pending part as one item.
         $pending = @()
-        $sp = Get-NeologikExchangeServicePrincipal -Identity $IdentityAppId
+        $sp = Get-NeologikExchangeServicePrincipal -ClientId $IdentityAppId
         if (-not $sp) {
             if ($verify) { $pending += 'Exchange service principal' }
             else {
@@ -2104,55 +2209,87 @@ function Grant-NeologikMailboxAccess {
                 Write-Log "  The script created the Exchange service principal of $DisplayName" -Level Success
             }
         }
-        $scopeName = "Scope-$DisplayName"
-        $scope = $null
-        try { $scope = Get-ManagementScope -Identity $scopeName -ErrorAction SilentlyContinue } catch { $scope = $null }
-        if (-not $scope) {
-            $scope = @(Get-ManagementScope -ErrorAction Stop | Where-Object { [string](Get-NeologikProperty $_ 'RecipientFilter' '') -like "*$Mailbox*" }) | Select-Object -First 1
-            if ($scope) { Write-Log "  The script uses the existing management scope '$($scope.Name)'. The management scope has the same recipient filter" -Level Info }
+        $baseScopeName = "Scope-$DisplayName"
+        # The one recipient filter that the script creates and reuses: exactly the mailbox.
+        $scopeFilter = "PrimarySmtpAddress -eq '$Mailbox'"
+        $allScopes = @(Get-ManagementScope -ErrorAction Stop)
+        $scope = Select-NeologikMailboxScope -Scopes $allScopes -Filter $scopeFilter -PreferredName $baseScopeName
+        if ($scope) {
+            $scopeName = [string](Get-NeologikProperty $scope 'Name' '')
+            if ($scopeName -ne $baseScopeName) { Write-Log "  The script uses the existing management scope '$scopeName'. The management scope has the same recipient filter" -Level Info }
         }
-        if (-not $scope) {
+        else {
+            $scopeName = Get-NeologikFreeScopeName -Scopes $allScopes -BaseName $baseScopeName
             if ($verify) { $pending += "management scope $scopeName" }
             else {
-                $scope = Invoke-NeologikWrite -Command 'New-ManagementScope' -Parameters @{ Name = $scopeName; RecipientRestrictionFilter = "PrimarySmtpAddress -eq '$Mailbox'" }
+                $scope = Invoke-NeologikWrite -Command 'New-ManagementScope' -Parameters @{ Name = $scopeName; RecipientRestrictionFilter = $scopeFilter }
                 Write-Log "  The script created the management scope $scopeName" -Level Success
             }
         }
+        # A role assignment moves only when the role assignment belongs to this identity.
+        $identityIds = @(@($IdentityObjectId, $IdentityAppId,
+                [string](Get-NeologikProperty $sp 'ObjectId' ''),
+                [string](Get-NeologikProperty $sp 'Identity' ''),
+                [string](Get-NeologikProperty $sp 'Name' '')) | Where-Object { $_ } | Select-Object -Unique)
         $granted = 0
+        $moved = 0
+        $pendingMoves = @()
         foreach ($role in @(
                 @{ Suffix = 'MailRead';      Role = 'Application Mail.Read' },
                 @{ Suffix = 'MailReadWrite'; Role = 'Application Mail.ReadWrite' },
                 @{ Suffix = 'MailSend';      Role = 'Application Mail.Send' })) {
             $assignmentName = "Assignment-$DisplayName-$($role.Suffix)"
             $assignment = $null
-            try { $assignment = Get-ManagementRoleAssignment -Identity $assignmentName -ErrorAction SilentlyContinue } catch { $assignment = $null }
-            if ($assignment) { continue }
-            if ($verify) { $pending += "role assignment $assignmentName"; continue }
-            Invoke-NeologikWrite -Command 'New-ManagementRoleAssignment' -Parameters @{
-                Name = $assignmentName; App = $IdentityObjectId; Role = $role.Role; CustomResourceScope = $scope.Name
-            } | Out-Null
-            $granted++
+            try { $assignment = Select-NeologikExchangeObjectByName -Objects @(Get-ManagementRoleAssignment -Identity $assignmentName -ErrorAction SilentlyContinue) -Name $assignmentName } catch { $assignment = $null }
+            if (-not $assignment) {
+                if ($verify) { $pending += "role assignment $assignmentName"; continue }
+                Invoke-NeologikWrite -Command 'New-ManagementRoleAssignment' -Parameters @{
+                    Name = $assignmentName; App = $IdentityObjectId; Role = $role.Role; CustomResourceScope = $scopeName
+                } | Out-Null
+                $granted++
+                continue
+            }
+            $currentScope = Get-NeologikAssignmentScopeName -Assignment $assignment
+            if (Test-NeologikScopeIdentifier -Scope $scope -Value $currentScope) { continue }
+            # The role assignment points at another management scope, such as the scope of an
+            # earlier mailbox of the email channel.
+            if (-not (Test-NeologikExchangeAssignmentOf -Assignment $assignment -Identifiers $identityIds)) {
+                throw "The role assignment $assignmentName belongs to another identity. The script changes nothing for the role assignment"
+            }
+            if ($verify) { $pendingMoves += "role assignment $assignmentName to management scope $scopeName"; continue }
+            Invoke-NeologikWrite -Command 'Set-ManagementRoleAssignment' -Parameters @{ Identity = $assignmentName; CustomResourceScope = $scopeName } | Out-Null
+            $from = if ($currentScope) { "the management scope '$currentScope'" } else { 'a management scope that Exchange Online did not name' }
+            Write-Log "  The script moved the role assignment $assignmentName from $from to the management scope '$scopeName'" -Level Success
+            $moved++
         }
-        if ($verify -and $pending.Count -gt 0) {
-            Add-NeologikPendingChange $label "GRANT: $($pending -join ', ')"
+        if ($verify -and ($pending.Count -gt 0 -or $pendingMoves.Count -gt 0)) {
+            $parts = @()
+            if ($pending.Count -gt 0) { $parts += "GRANT: $($pending -join ', ')" }
+            if ($pendingMoves.Count -gt 0) { $parts += "MOVE: $($pendingMoves -join ', ')" }
+            Add-NeologikPendingChange $label ($parts -join '; ')
             return
         }
+        $changeText = "the script added $granted role(s)"
+        if ($moved -gt 0) { $changeText = "$changeText and moved $moved role(s) to the management scope $scopeName" }
         $inScope = @()
         try {
             $inScope = @(Test-ServicePrincipalAuthorization -Identity $IdentityObjectId -Resource $Mailbox -ErrorAction Stop |
                 Where-Object { [bool](Get-NeologikProperty $_ 'InScope' $false) })
         }
         catch {
-            Write-Log "  $Mailbox for ${DisplayName}: the script added $granted role(s). Exchange Online could not yet test the access. $(Get-NeologikErrorText $_). Run the script again to confirm the mailbox grant" -Level Warning
+            Write-Log "  $Mailbox for ${DisplayName}: $changeText. Exchange Online could not yet test the access. $(Get-NeologikErrorText $_). Run the script again to confirm the mailbox grant" -Level Warning
             Add-Summary $label 'PENDING: run the script again to confirm the mailbox grant'
             return
         }
         if ($inScope.Count -ge 3) {
             Write-Log "  $Mailbox for ${DisplayName}: Exchange Online confirms $($inScope.Count) role(s) for the mailbox" -Level Success
-            Add-Summary $label $(if ($granted -gt 0) { "Granted: $granted role(s) added" } else { 'Already granted' })
+            $changes = @()
+            if ($granted -gt 0) { $changes += "$granted role(s) added" }
+            if ($moved -gt 0) { $changes += "$moved role(s) moved to the management scope $scopeName" }
+            Add-Summary $label $(if ($changes.Count -gt 0) { "Granted: $($changes -join ', ')" } else { 'Already granted' })
         }
         else {
-            Write-Log "  $Mailbox for ${DisplayName}: the script added $granted role(s). Exchange Online confirms $($inScope.Count) role(s) for the mailbox. Exchange Online can take two hours to apply a role. Run the script again to confirm the mailbox grant" -Level Warning
+            Write-Log "  $Mailbox for ${DisplayName}: $changeText. Exchange Online confirms $($inScope.Count) role(s) for the mailbox. Exchange Online can take two hours to apply a role. Run the script again to confirm the mailbox grant" -Level Warning
             Add-Summary $label 'PENDING: run the script again to confirm the mailbox grant'
         }
     }
@@ -2163,27 +2300,47 @@ function Grant-NeologikMailboxAccess {
     }
 }
 
+function Test-NeologikExchangeAssignmentOf {
+    # Returns $true when a role assignment belongs to the Exchange service principal that
+    # the identifiers name. Exchange Online names the assignee of the role assignment of
+    # an application by an identifier of the Exchange service principal, with the
+    # assignee type ServicePrincipal. A user or a group with the same name never counts.
+    param($Assignment, [string[]]$Identifiers)
+    $type = [string](Get-NeologikProperty $Assignment 'RoleAssigneeType' '')
+    if ($type -and $type -ne 'ServicePrincipal') { return $false }
+    return ($Identifiers -contains [string](Get-NeologikProperty $Assignment 'RoleAssigneeName' ''))
+}
+
 function Get-NeologikExchangeAssignment {
-    # Returns every Exchange role assignment that an Exchange service principal holds.
+    <#
+    Returns every Exchange role assignment that an Exchange service principal holds. The
+    function first reads the role assignments with -RoleAssignee. When that read fails or
+    finds nothing, the function reads every role assignment of the organisation. Either
+    way the function keeps only the role assignments of the Exchange service principal,
+    so that a broader answer of Exchange Online never reaches a removal.
+    #>
     param($ServicePrincipal)
+    $ids = @(@(
+            [string](Get-NeologikProperty $ServicePrincipal 'ObjectId' ''),
+            [string](Get-NeologikProperty $ServicePrincipal 'Identity' ''),
+            [string](Get-NeologikProperty $ServicePrincipal 'Name' ''),
+            [string](Get-NeologikProperty $ServicePrincipal 'AppId' ''),
+            [string](Get-NeologikProperty $ServicePrincipal 'DisplayName' '')
+        ) | Where-Object { $_ } | Select-Object -Unique)
     $assignments = @()
     try {
-        $assignments = @(Get-ManagementRoleAssignment -RoleAssignee $ServicePrincipal.Identity -ErrorAction Stop)
+        $assignments = @(Get-ManagementRoleAssignment -RoleAssignee $ServicePrincipal.Identity -ErrorAction Stop |
+                Where-Object { Test-NeologikExchangeAssignmentOf -Assignment $_ -Identifiers $ids })
     }
     catch {
         $assignments = @()
     }
     if ($assignments.Count -eq 0) {
-        # The first read found no role assignment. The function now matches the assignee
-        # against each identifier of the Exchange service principal.
-        $ids = @(
-            [string](Get-NeologikProperty $ServicePrincipal 'ObjectId' ''),
-            [string](Get-NeologikProperty $ServicePrincipal 'AppId' ''),
-            [string](Get-NeologikProperty $ServicePrincipal 'DisplayName' ''),
-            [string](Get-NeologikProperty $ServicePrincipal 'Identity' '')
-        ) | Where-Object { $_ }
+        # The first read found no role assignment of the Exchange service principal. The
+        # function now reads every role assignment and keeps those of the Exchange service
+        # principal.
         $assignments = @(Get-ManagementRoleAssignment -ErrorAction Stop | Where-Object {
-                $ids -contains [string](Get-NeologikProperty $_ 'RoleAssigneeName' '')
+                Test-NeologikExchangeAssignmentOf -Assignment $_ -Identifiers $ids
             })
     }
     return $assignments
@@ -2192,14 +2349,15 @@ function Get-NeologikExchangeAssignment {
 function Remove-NeologikMailboxAccess {
     <#
     Removes the Exchange role assignments and the Exchange service principal of an
-    identity that the command names. The function keeps the
-    management scope. The mailbox grant of the email channel uses the same
+    identity that the command names. The function removes nothing when Exchange Online
+    holds no Exchange service principal whose AppId is the client id. The function keeps
+    the management scope. The mailbox grant of the email channel uses the same
     management scope.
     #>
     param([Parameter(Mandatory)][string]$LegacyAppId)
     $label = "Mailbox grant to remove: $LegacyAppId"
     try {
-        $sp = Get-NeologikExchangeServicePrincipal -Identity $LegacyAppId
+        $sp = Get-NeologikExchangeServicePrincipal -ClientId $LegacyAppId
         if (-not $sp) {
             Write-Log "  Identity ${LegacyAppId}: Exchange Online holds no Exchange service principal of the identity. The script removes nothing" -Level Success
             Add-Summary $label 'Not present'
