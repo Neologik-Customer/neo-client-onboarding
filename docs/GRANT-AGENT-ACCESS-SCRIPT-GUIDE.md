@@ -102,6 +102,8 @@ For each email channel in the mailbox grants file, the grants script grants thre
 
 The grant needs two objects in Exchange Online: a service principal for the identity, and a management scope that holds that one mailbox. The grants script creates each object when the object is absent. The identity receives no access to any other mailbox.
 
+When the mailbox of an email channel changes, the mailbox grants file names the new mailbox. The grants script then moves the three roles of the identity to the management scope of the new mailbox. The identity loses the earlier mailbox.
+
 With `-RemoveLegacyGrantAppIds` the grants script also removes the Exchange Online role assignments of each identity that the command names. An identity that the file records as in use keeps the role assignments.
 
 When your Exchange Online organisation has never been customised, the grants script enables organisation customisation. Exchange Online requires the setting before a role assignment. Exchange Online needs the setting once.
@@ -115,6 +117,7 @@ Exchange Online can take up to two hours to apply a role. The summary then reads
 - The grants script never changes an Azure resource or an Azure role. The grants script does not sign in to Azure.
 - The grants script never gives administrator consent. The grants script prints the consent address. You decide.
 - The grants script never removes a grant that a file lists. The grants script never removes the role assignments of an identity that a file records as in use.
+- The grants script never changes or removes a management scope. The management scope of an earlier mailbox stays in place.
 - The grants script never sends anything to Neologik. You send the files of the run.
 - The grants script never stores your sign-in.
 - The grants script never loads a module that the grants script installed before the signature check of the module passes.

@@ -39,6 +39,9 @@ BeforeAll {
     function Get-ManagementRoleAssignment { [CmdletBinding()] param($Identity, $RoleAssignee) }
     function New-ManagementRoleAssignment { [CmdletBinding()] param($Name, $App, $Role, $CustomResourceScope) }
     function Remove-ManagementRoleAssignment { [CmdletBinding(SupportsShouldProcess)] param($Identity) }
+    function Set-ManagementRoleAssignment { [CmdletBinding()] param($Identity, $CustomResourceScope) }
+    function Set-ManagementScope { [CmdletBinding()] param($Identity, $RecipientRestrictionFilter) }
+    function Remove-ManagementScope { [CmdletBinding()] param($Identity) }
     function Test-ServicePrincipalAuthorization { [CmdletBinding()] param($Identity, $Resource) }
 
     # The script under test: dot-sourced, so its functions are defined here
@@ -103,7 +106,11 @@ BeforeAll {
         $t = @{
             Me                = $script:Ids.Me
             ServicePrincipals = @()
-            Exchange          = @{ ServicePrincipals = @(); Scopes = @(); Assignments = @(); InScope = $true; Dehydrated = $false }
+            # UnknownIdentityReturnsAll: a Get- command answers a value of -Identity that names
+            # no object with every object, as the Microsoft page of each command cautions.
+            # RoleAssigneeReturnsAll: a read with -RoleAssignee answers with every role assignment.
+            Exchange          = @{ ServicePrincipals = @(); Scopes = @(); Assignments = @(); InScope = $true; Dehydrated = $false
+                UnknownIdentityReturnsAll = $false; RoleAssigneeReturnsAll = $false }
             PageSize          = 0
             GrantRefusals     = @()
             # The signed-in administrator: a Global Administrator.
@@ -155,7 +162,21 @@ BeforeAll {
         $x.ServicePrincipals += @{ Identity = $script:Ids.MailboxObjectId; ObjectId = $script:Ids.MailboxObjectId; AppId = $script:Ids.MailboxAppId; DisplayName = $DisplayName }
         $x.Scopes += @{ Name = "Scope-$DisplayName"; RecipientFilter = "PrimarySmtpAddress -eq 'support@contoso.com'" }
         foreach ($suffix in @('MailRead', 'MailReadWrite', 'MailSend')) {
-            $x.Assignments += @{ Name = "Assignment-$DisplayName-$suffix"; Role = "Application Mail.$($suffix -replace '^Mail', '')"; RoleAssigneeName = $script:Ids.MailboxObjectId }
+            $x.Assignments += @{ Name = "Assignment-$DisplayName-$suffix"; Role = "Application Mail.$($suffix -replace '^Mail', '')"; RoleAssigneeName = $script:Ids.MailboxObjectId
+                CustomResourceScope = "Scope-$DisplayName" }
+        }
+    }
+
+    function Set-EarlierMailbox {
+        # The mailbox of the email channel neo-support changed from sales@contoso.com to
+        # support@contoso.com: Scope-neo-support names sales@contoso.com, and the three role
+        # assignments of the identity point at Scope-neo-support.
+        $x = $script:Tenant.Exchange
+        $x.ServicePrincipals += @{ Identity = $script:Ids.MailboxObjectId; ObjectId = $script:Ids.MailboxObjectId; AppId = $script:Ids.MailboxAppId; DisplayName = 'neo-support' }
+        $x.Scopes += @{ Name = 'Scope-neo-support'; RecipientFilter = "PrimarySmtpAddress -eq 'sales@contoso.com'" }
+        foreach ($suffix in @('MailRead', 'MailReadWrite', 'MailSend')) {
+            $x.Assignments += @{ Name = "Assignment-neo-support-$suffix"; Role = "Application Mail.$($suffix -replace '^Mail', '')"; RoleAssigneeName = $script:Ids.MailboxObjectId
+                RoleAssigneeType = 'ServicePrincipal'; CustomResourceScope = 'Scope-neo-support' }
         }
     }
 
@@ -422,8 +443,10 @@ BeforeAll {
     Mock Enable-OrganizationCustomization { Add-Write 'ENABLE org customisation' }
     Mock Get-ServicePrincipal {
         param($Identity)
-        $sp = @($script:Tenant.Exchange.ServicePrincipals | Where-Object { $_.AppId -eq $Identity -or $_.ObjectId -eq $Identity -or $_.DisplayName -eq $Identity }) | Select-Object -First 1
-        if ($sp) { [pscustomobject]$sp }
+        $all = @($script:Tenant.Exchange.ServicePrincipals)
+        $sp = @($all | Where-Object { $_.AppId -eq $Identity -or $_.ObjectId -eq $Identity -or $_.DisplayName -eq $Identity }) | Select-Object -First 1
+        if ($sp) { return [pscustomobject]$sp }
+        if ($script:Tenant.Exchange.UnknownIdentityReturnsAll) { @($all | ForEach-Object { [pscustomobject]$_ }) }
     }
     Mock New-ServicePrincipal {
         param($AppId, $ObjectId, $DisplayName)
@@ -439,8 +462,12 @@ BeforeAll {
     }
     Mock Get-ManagementScope {
         param($Identity)
-        $scopes = @($script:Tenant.Exchange.Scopes)
-        if ($Identity) { $scopes = @($scopes | Where-Object { $_.Name -eq $Identity }) }
+        $all = @($script:Tenant.Exchange.Scopes)
+        $scopes = $all
+        if ($Identity) {
+            $scopes = @($all | Where-Object { $_.Name -eq $Identity })
+            if ($scopes.Count -eq 0 -and $script:Tenant.Exchange.UnknownIdentityReturnsAll) { $scopes = $all }
+        }
         @($scopes | ForEach-Object { [pscustomobject]$_ })
     }
     Mock New-ManagementScope {
@@ -452,21 +479,34 @@ BeforeAll {
     }
     Mock Get-ManagementRoleAssignment {
         param($Identity, $RoleAssignee)
-        $assignments = @($script:Tenant.Exchange.Assignments)
-        if ($Identity) { $assignments = @($assignments | Where-Object { $_.Name -eq $Identity }) }
+        $all = @($script:Tenant.Exchange.Assignments)
+        $assignments = $all
+        if ($Identity) {
+            $assignments = @($all | Where-Object { $_.Name -eq $Identity })
+            if ($assignments.Count -eq 0 -and $script:Tenant.Exchange.UnknownIdentityReturnsAll) { $assignments = $all }
+        }
         if ($RoleAssignee) {
             if ($script:Tenant.Exchange.ContainsKey('RoleAssigneeUnsupported') -and $script:Tenant.Exchange.RoleAssigneeUnsupported) {
                 throw 'The RoleAssignee parameter does not accept service principals'
             }
-            $assignments = @($assignments | Where-Object { $_.RoleAssigneeName -eq $RoleAssignee })
+            if (-not $script:Tenant.Exchange.RoleAssigneeReturnsAll) {
+                $assignments = @($assignments | Where-Object { $_.RoleAssigneeName -eq $RoleAssignee })
+            }
         }
         @($assignments | ForEach-Object { [pscustomobject]$_ })
     }
     Mock New-ManagementRoleAssignment {
         param($Name, $App, $Role, $CustomResourceScope)
-        $script:Tenant.Exchange.Assignments += @{ Name = $Name; Role = $Role; RoleAssigneeName = $App; Scope = $CustomResourceScope }
+        $script:Tenant.Exchange.Assignments += @{ Name = $Name; Role = $Role; RoleAssigneeName = $App; RoleAssigneeType = 'ServicePrincipal'; CustomResourceScope = $CustomResourceScope }
         Add-Write "NEW exo assignment $Name"
     }
+    Mock Set-ManagementRoleAssignment {
+        param($Identity, $CustomResourceScope)
+        foreach ($assignment in @($script:Tenant.Exchange.Assignments | Where-Object { $_.Name -eq $Identity })) { $assignment.CustomResourceScope = $CustomResourceScope }
+        Add-Write "SET exo assignment $Identity $CustomResourceScope"
+    }
+    Mock Set-ManagementScope { param($Identity) Add-Write "SET exo scope $Identity" }
+    Mock Remove-ManagementScope { param($Identity) Add-Write "REMOVE exo scope $Identity" }
     Mock Remove-ManagementRoleAssignment {
         param($Identity)
         $script:Tenant.Exchange.Assignments = @($script:Tenant.Exchange.Assignments | Where-Object { $_.Name -ne $Identity })
@@ -1287,7 +1327,15 @@ Context 'Browser sign-in: the loopback listener' {
     }
 }
 
-Context 'The mailbox grants file (step 2)' {
+# Each test of the mailbox grants runs twice: once where a lookup of a name that names no
+# object answers with nothing, and once where the lookup answers with every object, as the
+# Microsoft page of each Get- command of Exchange Online cautions.
+Context 'The mailbox grants file (step 2), when <Reading>' -ForEach @(
+    @{ Reading = 'a lookup of an unknown name answers with nothing'; ReturnsAll = $false }
+    @{ Reading = 'a lookup of an unknown name answers with every object'; ReturnsAll = $true }
+) {
+    BeforeEach { $script:Tenant.Exchange.UnknownIdentityReturnsAll = $ReturnsAll }
+
     It 'verifies a fully granted mailbox without writing, and always disconnects' {
         Add-CompliantExchangeState
         $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile) }
@@ -1323,6 +1371,96 @@ Context 'The mailbox grants file (step 2)' {
         Should -Invoke New-ManagementScope -Times 0
         Should -Invoke New-ManagementRoleAssignment -Times 3 -ParameterFilter { $CustomResourceScope -eq 'Scope-email-monitor' }
         ($script:Console -join "`n") | Should -Match 'uses the existing management scope'
+    }
+
+    It 'reuses no management scope of another mailbox whose address holds the address of the mailbox (project#4025)' {
+        # The management scope of uksales@contoso.com and a management scope of two mailboxes
+        # both hold the text sales@contoso.com. Neither restricts to exactly sales@contoso.com.
+        $script:Tenant.Exchange.Scopes += @{ Name = 'Scope-uk-sales'; RecipientFilter = "PrimarySmtpAddress -eq 'uksales@contoso.com'" }
+        $script:Tenant.Exchange.Scopes += @{ Name = 'Scope-sales-team'; RecipientFilter = "PrimarySmtpAddress -eq 'sales@contoso.com' -or PrimarySmtpAddress -eq 'it@contoso.com'" }
+        $file = New-MailboxFile -Entries @(@{ IdentityAppId = $script:Ids.MailboxAppId; IdentityObjectId = $script:Ids.MailboxObjectId; Mailbox = 'sales@contoso.com'; DisplayName = 'neo-sales' })
+        $code = Invoke-Run @{ MailboxGrantsFile = $file }
+        $code | Should -Be 0
+        Get-SummaryResult 'Mailbox grant: sales@contoso.com for neo-sales' | Should -Be 'Granted: 3 role(s) added'
+        Should -Invoke New-ManagementScope -Times 1 -Exactly -ParameterFilter { $Name -eq 'Scope-neo-sales' -and $RecipientRestrictionFilter -eq "PrimarySmtpAddress -eq 'sales@contoso.com'" }
+        Should -Invoke New-ManagementRoleAssignment -Times 3 -Exactly -ParameterFilter { $CustomResourceScope -eq 'Scope-neo-sales' }
+        ($script:Console -join "`n") | Should -Not -Match 'uses the existing management scope'
+    }
+
+    It 'reuses an existing scope whose filter differs only in case and white space (project#4025)' {
+        $script:Tenant.Exchange.Scopes += @{ Name = 'Scope-email-monitor'; RecipientFilter = "primarysmtpaddress  -EQ   'Support@Contoso.com' " }
+        $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile) }
+        $code | Should -Be 0
+        Should -Invoke New-ManagementScope -Times 0
+        Should -Invoke New-ManagementRoleAssignment -Times 3 -Exactly -ParameterFilter { $CustomResourceScope -eq 'Scope-email-monitor' }
+    }
+
+    It 'moves the three role assignments to a new scope when the scope named after the identity names an earlier mailbox, and a second run changes nothing (project#4030)' {
+        Set-EarlierMailbox
+        $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile) }
+        $code | Should -Be 0
+        Get-SummaryResult 'Mailbox grant: support@contoso.com for neo-support' | Should -Be 'Granted: 3 role(s) moved to the management scope Scope-neo-support-2'
+        Should -Invoke New-ManagementScope -Times 1 -Exactly -ParameterFilter { $Name -eq 'Scope-neo-support-2' -and $RecipientRestrictionFilter -eq "PrimarySmtpAddress -eq 'support@contoso.com'" }
+        Should -Invoke Set-ManagementRoleAssignment -Times 3 -Exactly -ParameterFilter { $CustomResourceScope -eq 'Scope-neo-support-2' }
+        Should -Invoke Set-ManagementRoleAssignment -Times 1 -Exactly -ParameterFilter { $Identity -eq 'Assignment-neo-support-MailRead' }
+        Should -Invoke Set-ManagementScope -Times 0
+        Should -Invoke Remove-ManagementScope -Times 0
+        Should -Invoke New-ManagementRoleAssignment -Times 0
+        ($script:Console -join "`n") | Should -Match ([regex]::Escape("moved the role assignment Assignment-neo-support-MailRead from the management scope 'Scope-neo-support' to the management scope 'Scope-neo-support-2'"))
+        # The scope of the earlier mailbox stays in place, unchanged.
+        @($script:Tenant.Exchange.Scopes | Where-Object { $_.Name -eq 'Scope-neo-support' -and $_.RecipientFilter -eq "PrimarySmtpAddress -eq 'sales@contoso.com'" }) | Should -HaveCount 1
+        # A second run finds every part in place and writes nothing.
+        $script:Writes = @()
+        $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile) }
+        $code | Should -Be 0
+        Get-SummaryResult 'Mailbox grant: support@contoso.com for neo-support' | Should -Be 'Already granted'
+        $script:Writes | Should -HaveCount 0
+        Should -Invoke Set-ManagementRoleAssignment -Times 3 -Exactly
+    }
+
+    It 'moves the role assignments to an existing scope of the mailbox under another name, and creates no scope (project#4030)' {
+        Set-EarlierMailbox
+        $script:Tenant.Exchange.Scopes += @{ Name = 'Scope-email-monitor'; RecipientFilter = "PrimarySmtpAddress -eq 'support@contoso.com'" }
+        $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile) }
+        $code | Should -Be 0
+        Get-SummaryResult 'Mailbox grant: support@contoso.com for neo-support' | Should -Be 'Granted: 3 role(s) moved to the management scope Scope-email-monitor'
+        Should -Invoke New-ManagementScope -Times 0
+        Should -Invoke Set-ManagementRoleAssignment -Times 3 -Exactly -ParameterFilter { $CustomResourceScope -eq 'Scope-email-monitor' }
+        Should -Invoke Set-ManagementScope -Times 0
+        ($script:Console -join "`n") | Should -Match "uses the existing management scope 'Scope-email-monitor'"
+    }
+
+    It 'creates the scope of the mailbox under the next free name when the names before it hold other filters (project#4030)' {
+        Set-EarlierMailbox
+        $script:Tenant.Exchange.Scopes += @{ Name = 'Scope-neo-support-2'; RecipientFilter = "PrimarySmtpAddress -eq 'it@contoso.com'" }
+        $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile) }
+        $code | Should -Be 0
+        Should -Invoke New-ManagementScope -Times 1 -Exactly -ParameterFilter { $Name -eq 'Scope-neo-support-3' -and $RecipientRestrictionFilter -eq "PrimarySmtpAddress -eq 'support@contoso.com'" }
+        Should -Invoke Set-ManagementRoleAssignment -Times 3 -Exactly -ParameterFilter { $CustomResourceScope -eq 'Scope-neo-support-3' }
+        Should -Invoke Set-ManagementScope -Times 0
+    }
+
+    It 'never moves a role assignment of another identity that bears the name (project#4030)' {
+        Set-EarlierMailbox
+        foreach ($assignment in $script:Tenant.Exchange.Assignments) { $assignment.RoleAssigneeName = 'ffffffff-1111-ffff-ffff-ffffffffffff' }
+        $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile) }
+        $code | Should -Be 1
+        Get-SummaryResult 'Mailbox grant: support@contoso.com for neo-support' |
+            Should -Be 'FAILED: The role assignment Assignment-neo-support-MailRead belongs to another identity. The script changes nothing for the role assignment'
+        Should -Invoke Set-ManagementRoleAssignment -Times 0
+        Should -Invoke Set-ManagementScope -Times 0
+    }
+
+    It 'reads the scope of a role assignment from CustomRecipientWriteScope when the answer has no CustomResourceScope (project#4030)' {
+        Add-CompliantExchangeState
+        foreach ($assignment in $script:Tenant.Exchange.Assignments) {
+            $assignment.Remove('CustomResourceScope')
+            $assignment.CustomRecipientWriteScope = 'Scope-neo-support'
+        }
+        $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile) }
+        $code | Should -Be 0
+        Get-SummaryResult 'Mailbox grant: support@contoso.com for neo-support' | Should -Be 'Already granted'
+        $script:Writes | Should -HaveCount 0
     }
 
     It 'reports PENDING while Exchange has not propagated the grant' {
@@ -1465,7 +1603,12 @@ Context 'The mailbox grants file (step 2)' {
     }
 }
 
-Context 'Verify-only run (-Verify)' {
+Context 'Verify-only run (-Verify), when <Reading>' -ForEach @(
+    @{ Reading = 'a lookup of an unknown name answers with nothing'; ReturnsAll = $false }
+    @{ Reading = 'a lookup of an unknown name answers with every object'; ReturnsAll = $true }
+) {
+    BeforeEach { $script:Tenant.Exchange.UnknownIdentityReturnsAll = $ReturnsAll }
+
     It 'reports pending agent-user and mailbox grants without writing' {
         Add-AgentIdentities -NoGrants
         $x = $script:Tenant.Exchange
@@ -1492,6 +1635,19 @@ Context 'Verify-only run (-Verify)' {
         $json.pendingChangeCount | Should -Be 3
     }
 
+    It 'reports the moves of the role assignments as pending and writes nothing (project#4030)' {
+        Set-EarlierMailbox
+        $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile); Verify = $true }
+        $code | Should -Be 1
+        $script:Writes | Should -HaveCount 0
+        $result = Get-SummaryResult 'Mailbox grant: support@contoso.com for neo-support'
+        $result | Should -BeLike 'WOULD GRANT: management scope Scope-neo-support-2; MOVE: role assignment Assignment-neo-support-MailRead to management scope Scope-neo-support-2, *'
+        $result | Should -BeLike '*role assignment Assignment-neo-support-MailSend to management scope Scope-neo-support-2'
+        Should -Invoke Set-ManagementRoleAssignment -Times 0
+        Should -Invoke New-ManagementScope -Times 0
+        Should -Invoke Set-ManagementScope -Times 0
+    }
+
     It 'is a clean pass when every grant is in place: exit 0, nothing pending' {
         Add-AgentIdentities -AgentScope 'User.Read'
         Add-CompliantExchangeState
@@ -1516,6 +1672,137 @@ Context 'Verify-only run (-Verify)' {
         $script:State = @{ Verify = $false }
         $null = Invoke-NeologikWrite -Command 'New-ManagementScope' -Parameters @{ Name = 'x'; RecipientRestrictionFilter = 'y' }
         $script:Writes | Should -HaveCount 1
+    }
+}
+
+Context 'Exchange Online lookups keep only the object that the lookup names (project#4025)' {
+    BeforeEach {
+        # Each test takes the reading of the Microsoft caution: a lookup of a value that
+        # names no object answers with every object of that kind.
+        $script:Tenant.Exchange.UnknownIdentityReturnsAll = $true
+        $script:OtherAppId = [guid]::NewGuid().ToString()
+        $script:OtherObjectId = [guid]::NewGuid().ToString()
+    }
+
+    It 'keeps the one object with the exact name, and counts no such object or two such objects as none' {
+        $answer = @([pscustomobject]@{ Name = 'Scope-neo-sales' }, [pscustomobject]@{ Name = 'Scope-neo-support' })
+        (Select-NeologikExchangeObjectByName -Objects $answer -Name 'Scope-neo-support').Name | Should -Be 'Scope-neo-support'
+        Select-NeologikExchangeObjectByName -Objects $answer -Name 'Scope-neo-other' | Should -BeNullOrEmpty
+        Select-NeologikExchangeObjectByName -Objects @() -Name 'Scope-neo-support' | Should -BeNullOrEmpty
+        Select-NeologikExchangeObjectByName -Objects $null -Name 'Scope-neo-support' | Should -BeNullOrEmpty
+        Select-NeologikExchangeObjectByName -Objects @($answer[1], $answer[1]) -Name 'Scope-neo-support' | Should -BeNullOrEmpty
+        Select-NeologikExchangeObjectByName -Objects @($true) -Name 'Scope-neo-support' | Should -BeNullOrEmpty
+    }
+
+    It 'removes nothing of an email channel when a second run names an identity that the first run removed' {
+        Add-CompliantExchangeState
+        $x = $script:Tenant.Exchange
+        $x.ServicePrincipals += @{ Identity = $script:Ids.LegacyObjectId; ObjectId = $script:Ids.LegacyObjectId; AppId = $script:Ids.LegacyAppId; DisplayName = 'email-monitor' }
+        $x.Assignments += @{ Name = 'Assignment-email-monitor-MailRead'; Role = 'Application Mail.Read'; RoleAssigneeName = $script:Ids.LegacyObjectId; RoleAssigneeType = 'ServicePrincipal' }
+        $x.Assignments += @{ Name = 'Assignment-email-monitor-MailSend'; Role = 'Application Mail.Send'; RoleAssigneeName = $script:Ids.LegacyObjectId; RoleAssigneeType = 'ServicePrincipal' }
+        $command = @{ MailboxGrantsFile = (New-MailboxFile); RemoveLegacyGrantAppIds = @($script:Ids.LegacyAppId) }
+        # The first run removes the role assignments and the Exchange service principal of the identity.
+        $code = Invoke-Run $command
+        $code | Should -Be 0
+        Get-SummaryResult "Mailbox grant to remove: $($script:Ids.LegacyAppId)" | Should -Be 'Removed: 2 role assignment(s)'
+        # The second run, with the same command, finds no Exchange service principal of the identity.
+        $script:Writes = @()
+        $code = Invoke-Run $command
+        $code | Should -Be 0
+        Get-SummaryResult "Mailbox grant to remove: $($script:Ids.LegacyAppId)" | Should -Be 'Not present'
+        Get-SummaryResult 'Mailbox grant: support@contoso.com for neo-support' | Should -Be 'Already granted'
+        $script:Writes | Should -HaveCount 0
+        @($x.ServicePrincipals | Where-Object { $_.AppId -eq $script:Ids.MailboxAppId }) | Should -HaveCount 1
+        @($x.Assignments | Where-Object { $_.RoleAssigneeName -eq $script:Ids.MailboxObjectId }) | Should -HaveCount 3
+    }
+
+    It 'creates the Exchange service principal, the management scope and the role assignments when each lookup answers with the objects of another email channel' {
+        $x = $script:Tenant.Exchange
+        $x.ServicePrincipals += @{ Identity = $script:OtherObjectId; ObjectId = $script:OtherObjectId; AppId = $script:OtherAppId; DisplayName = 'neo-sales' }
+        $x.Scopes += @{ Name = 'Scope-neo-sales'; RecipientFilter = "PrimarySmtpAddress -eq 'sales@contoso.com'" }
+        foreach ($suffix in @('MailRead', 'MailReadWrite', 'MailSend')) {
+            $x.Assignments += @{ Name = "Assignment-neo-sales-$suffix"; Role = "Application Mail.$($suffix -replace '^Mail', '')"; RoleAssigneeName = $script:OtherObjectId; RoleAssigneeType = 'ServicePrincipal'; CustomResourceScope = 'Scope-neo-sales' }
+        }
+        $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile) }
+        $code | Should -Be 0
+        Get-SummaryResult 'Mailbox grant: support@contoso.com for neo-support' | Should -Be 'Granted: 3 role(s) added'
+        $script:Writes | Should -Contain "NEW exo sp $($script:Ids.MailboxAppId)"
+        $script:Writes | Should -Contain 'NEW exo scope Scope-neo-support'
+        Should -Invoke New-ManagementRoleAssignment -Times 3 -Exactly -ParameterFilter { $App -eq $script:Ids.MailboxObjectId -and $CustomResourceScope -eq 'Scope-neo-support' }
+        @($script:Writes | Where-Object { $_ -like 'REMOVE*' }) | Should -HaveCount 0
+        @($x.Assignments | Where-Object { $_.RoleAssigneeName -eq $script:OtherObjectId }) | Should -HaveCount 3
+        @($x.ServicePrincipals | Where-Object { $_.AppId -eq $script:OtherAppId }) | Should -HaveCount 1
+    }
+
+    It 'removes only the role assignments of the named identity when the read by assignee answers with every role assignment' {
+        Add-CompliantExchangeState
+        $x = $script:Tenant.Exchange
+        $x.RoleAssigneeReturnsAll = $true
+        $x.ServicePrincipals += @{ Identity = $script:Ids.LegacyObjectId; ObjectId = $script:Ids.LegacyObjectId; AppId = $script:Ids.LegacyAppId; DisplayName = 'email-monitor' }
+        $x.Assignments += @{ Name = 'Assignment-email-monitor-MailRead'; Role = 'Application Mail.Read'; RoleAssigneeName = $script:Ids.LegacyObjectId; RoleAssigneeType = 'ServicePrincipal' }
+        $x.Assignments += @{ Name = 'Assignment-email-monitor-MailSend'; Role = 'Application Mail.Send'; RoleAssigneeName = $script:Ids.LegacyObjectId; RoleAssigneeType = 'ServicePrincipal' }
+        $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile -Entries @()); RemoveLegacyGrantAppIds = @($script:Ids.LegacyAppId) }
+        $code | Should -Be 0
+        Get-SummaryResult "Mailbox grant to remove: $($script:Ids.LegacyAppId)" | Should -Be 'Removed: 2 role assignment(s)'
+        Should -Invoke Remove-ManagementRoleAssignment -Times 2 -Exactly
+        @($x.Assignments | Where-Object { $_.RoleAssigneeName -eq $script:Ids.MailboxObjectId }) | Should -HaveCount 3
+        @($x.ServicePrincipals | Where-Object { $_.AppId -eq $script:Ids.MailboxAppId }) | Should -HaveCount 1
+        @($x.ServicePrincipals | Where-Object { $_.AppId -eq $script:Ids.LegacyAppId }) | Should -HaveCount 0
+    }
+
+    It 'never removes the role assignment of a user or a group that bears a name of the Exchange service principal' {
+        $x = $script:Tenant.Exchange
+        $x.RoleAssigneeUnsupported = $true
+        $x.ServicePrincipals += @{ Identity = $script:Ids.LegacyObjectId; ObjectId = $script:Ids.LegacyObjectId; AppId = $script:Ids.LegacyAppId; DisplayName = 'email-monitor' }
+        $x.Assignments += @{ Name = 'Assignment-email-monitor-MailRead'; Role = 'Application Mail.Read'; RoleAssigneeName = $script:Ids.LegacyObjectId; RoleAssigneeType = 'ServicePrincipal' }
+        $x.Assignments += @{ Name = 'Mail Recipients-email-monitor'; Role = 'Mail Recipients'; RoleAssigneeName = 'email-monitor'; RoleAssigneeType = 'SecurityGroup' }
+        $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile -Entries @()); RemoveLegacyGrantAppIds = @($script:Ids.LegacyAppId) }
+        $code | Should -Be 0
+        Get-SummaryResult "Mailbox grant to remove: $($script:Ids.LegacyAppId)" | Should -Be 'Removed: 1 role assignment(s)'
+        @($x.Assignments | Where-Object { $_.Name -eq 'Mail Recipients-email-monitor' }) | Should -HaveCount 1
+    }
+
+    It 'changes nothing for an identity when Exchange Online holds two Exchange service principals with the client id' {
+        $x = $script:Tenant.Exchange
+        $x.ServicePrincipals += @{ Identity = $script:Ids.LegacyObjectId; ObjectId = $script:Ids.LegacyObjectId; AppId = $script:Ids.LegacyAppId; DisplayName = 'email-monitor' }
+        $x.ServicePrincipals += @{ Identity = $script:OtherObjectId; ObjectId = $script:OtherObjectId; AppId = $script:Ids.LegacyAppId; DisplayName = 'email-monitor' }
+        $x.Assignments += @{ Name = 'Assignment-email-monitor-MailRead'; Role = 'Application Mail.Read'; RoleAssigneeName = $script:Ids.LegacyObjectId; RoleAssigneeType = 'ServicePrincipal' }
+        Mock Get-ServicePrincipal { @($script:Tenant.Exchange.ServicePrincipals | ForEach-Object { [pscustomobject]$_ }) }
+        $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile -Entries @()); RemoveLegacyGrantAppIds = @($script:Ids.LegacyAppId) }
+        $code | Should -Be 1
+        Get-SummaryResult "Mailbox grant to remove: $($script:Ids.LegacyAppId)" |
+            Should -Be "FAILED: Exchange Online holds 2 Exchange service principals with the client id $($script:Ids.LegacyAppId). The script changes nothing for the identity"
+        $script:Writes | Should -HaveCount 0
+        @($x.ServicePrincipals) | Should -HaveCount 2
+        @($x.Assignments) | Should -HaveCount 1
+    }
+}
+
+Context 'Management scope names and role assignment scopes (project#4030)' {
+    It 'takes the name of the identity scope when the name is free, and otherwise the first free number within 64 characters' {
+        Get-NeologikFreeScopeName -Scopes @() -BaseName 'Scope-neo-sales' | Should -Be 'Scope-neo-sales'
+        $taken = @([pscustomobject]@{ Name = 'Scope-neo-sales' }, [pscustomobject]@{ Name = 'scope-neo-sales-2' })
+        Get-NeologikFreeScopeName -Scopes $taken -BaseName 'Scope-neo-sales' | Should -Be 'Scope-neo-sales-3'
+        $long = 'Scope-' + ('x' * 60)
+        $name = Get-NeologikFreeScopeName -Scopes @([pscustomobject]@{ Name = $long }) -BaseName $long
+        $name.Length | Should -Be 64
+        $name | Should -BeLike '*-2'
+    }
+
+    It 'reads the scope of a role assignment from CustomResourceScope, then from CustomRecipientWriteScope' {
+        Get-NeologikAssignmentScopeName -Assignment ([pscustomobject]@{ CustomResourceScope = 'Scope-a'; CustomRecipientWriteScope = 'Scope-b' }) | Should -Be 'Scope-a'
+        Get-NeologikAssignmentScopeName -Assignment ([pscustomobject]@{ CustomResourceScope = ''; CustomRecipientWriteScope = 'Scope-b' }) | Should -Be 'Scope-b'
+        Get-NeologikAssignmentScopeName -Assignment ([pscustomobject]@{ Name = 'Assignment-a' }) | Should -Be ''
+    }
+
+    It 'matches a scope by its name, identity, distinguished name or GUID, and nothing else' {
+        $scope = [pscustomobject]@{ Name = 'Scope-a'; Identity = 'Scope-a'; DistinguishedName = 'CN=Scope-a,CN=Scopes'; Guid = '12345678-0000-0000-0000-000000000000' }
+        foreach ($value in @('Scope-a', 'scope-a', 'CN=Scope-a,CN=Scopes', '12345678-0000-0000-0000-000000000000')) {
+            Test-NeologikScopeIdentifier -Scope $scope -Value $value | Should -BeTrue
+        }
+        Test-NeologikScopeIdentifier -Scope $scope -Value 'Scope-b' | Should -BeFalse
+        Test-NeologikScopeIdentifier -Scope $scope -Value '' | Should -BeFalse
+        Test-NeologikScopeIdentifier -Scope $null -Value 'Scope-a' | Should -BeFalse
     }
 }
 

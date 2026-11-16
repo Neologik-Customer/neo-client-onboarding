@@ -13,6 +13,7 @@ This document lists the versions of the Neologik onboarding kit. For each versio
 ## Contents
 
 1. [Scripts in this version](#scripts-in-this-version)
+2. [Version 5.2.1](#version-521)
 2. [Version 5.2.0](#version-520)
 2. [Version 5.1.14](#version-5114)
 2. [Version 5.1.13](#version-5113)
@@ -59,12 +60,27 @@ The table shows the version that each script reports.
 
 | Script | Version of the script | Purpose |
 |---|---|---|
-| `Install-NeologikEnvironment.ps1` | v5.2.0 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
-| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.0 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
+| `Install-NeologikEnvironment.ps1` | v5.2.1 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
+| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.1 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
 | `Export-NeologikCertificate.ps1` | 1.1 | Builds the PFX file for the TLS certificate of the environment, on the workstation |
 | `Register-NeologikResourceProviders.ps1` | 1.0 | Confirms the Azure resource provider registrations on the subscription |
 | `Upgrade-TeamsAppInstallations.ps1` | v0.2.3 | Upgrades the Neologik Teams app that each user has installed to the latest version in the Teams app catalogue |
 | `Remove-NeologikDirectoryObjects.ps1` | 1.1 | Deletes the directory objects of one environment, after the administrator confirms the list |
+
+## Version 5.2.1
+
+**Date**: 2026-11-16
+
+This version is on the line of Neologik Platform v5.2. The grants script acts only on the Exchange Online objects that each lookup names, reuses only a management scope of exactly the mailbox, and moves the role assignments of an email channel whose mailbox changed. No step of the onboarding script changes.
+
+| Item | Change |
+|---|---|
+| `Grant-NeologikAgentAccess.ps1` | Each lookup in Exchange Online keeps only the object that the lookup names. Microsoft documents that Exchange Online can answer the lookup of a value that names no object with every object of that kind. The grants script keeps only the Exchange service principal with the client id of the identity, and only the role assignments of that Exchange service principal. The grants script keeps only the management scope or the role assignment with the exact name. Before this version, the grants script used the whole answer. A second run with `-RemoveLegacyGrantAppIds`, after the identity was gone, could then remove the role assignments of an email channel |
+| `Grant-NeologikAgentAccess.ps1` | When the lookup of a management scope or a role assignment finds no object with the exact name, the grants script creates the object. Before this version, an answer that held other objects could stop the grants script from creating the object |
+| `Grant-NeologikAgentAccess.ps1` | The grants script reuses a management scope with another name only when the recipient filter of the management scope is exactly `PrimarySmtpAddress -eq '<mailbox>'`, the filter that the grants script creates. The comparison ignores case and the amount of white space. A management scope with any other filter counts as absent, so the grants script creates the management scope of the mailbox. Before this version, the grants script also reused a management scope whose filter held the address of the mailbox inside a longer address. Example: the management scope of `uksales@contoso.com` for the mailbox `sales@contoso.com` |
+| `Grant-NeologikAgentAccess.ps1` | When the mailbox of an email channel changes, the grants script moves the three role assignments of the identity to the management scope of the new mailbox, with `Set-ManagementRoleAssignment`. The identity then loses the earlier mailbox. The grants script finds the management scope of the new mailbox by the exact recipient filter, whatever the name of the management scope. When no management scope has that filter, the grants script creates one. When `Scope-<identity name>` names another mailbox, the new management scope takes the first free name of `Scope-<identity name>-2`, `Scope-<identity name>-3` and so on, within the limit of 64 characters. A run with `-Verify` reports each move as pending. The grants script never changes or removes a management scope. Before this version, the role assignments stayed on the management scope of the earlier mailbox, so the identity never read the new mailbox |
+| `Grant-NeologikAgentAccess.ps1` | When Exchange Online holds more than one Exchange service principal with the client id of an identity, the grants script changes nothing for the identity. The summary reports the item as `FAILED` |
+| `Install-NeologikEnvironment.ps1` and `Grant-NeologikAgentAccess.ps1` | The version of the onboarding kit is v5.2.1 |
 
 ## Version 5.2.0
 
