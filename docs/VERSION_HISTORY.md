@@ -13,6 +13,7 @@ This document lists the versions of the Neologik onboarding kit. For each versio
 ## Contents
 
 1. [Scripts in this version](#scripts-in-this-version)
+2. [Version 5.2.3](#version-523)
 2. [Version 5.2.2](#version-522)
 2. [Version 5.2.1](#version-521)
 2. [Version 5.2.0](#version-520)
@@ -61,12 +62,28 @@ The table shows the version that each script reports.
 
 | Script | Version of the script | Purpose |
 |---|---|---|
-| `Install-NeologikEnvironment.ps1` | v5.2.2 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
-| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.2 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
+| `Install-NeologikEnvironment.ps1` | v5.2.3 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
+| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.3 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
 | `Export-NeologikCertificate.ps1` | 1.1 | Builds the PFX file for the TLS certificate of the environment, on the workstation |
 | `Register-NeologikResourceProviders.ps1` | 1.0 | Confirms the Azure resource provider registrations on the subscription |
 | `Upgrade-TeamsAppInstallations.ps1` | v0.2.4 | Upgrades the Neologik Teams app that each user has installed to the latest version in the Teams app catalogue |
 | `Remove-NeologikDirectoryObjects.ps1` | 1.2 | Deletes the directory objects of one environment, after the administrator confirms the list |
+
+## Version 5.2.3
+
+**Date**: 2026-11-17
+
+This version is on the line of Neologik Platform v5.2. The onboarding script stops before any change when the Owner role has a condition, records the full text of each error in the log file, and checks the access model of an existing Key Vault.
+
+| Item | Change |
+|---|---|
+| `Install-NeologikEnvironment.ps1` | The check of the roles also reads the condition on the Owner role of the signed-in user. When every Owner role of the user has a condition, such as the Azure portal's limit "all roles except privileged administrator roles", the onboarding script stops before it changes anything. The message names the steps in the Azure portal that remove the condition. Before this version, the run went halfway and then stopped at the assignment of Role Based Access Control Administrator to the deployment identity |
+| `Install-NeologikEnvironment.ps1` | When Azure refuses a role assignment, the message quotes Azure's error and names the likely cause: an Owner role with a condition. Before this version, the message said only that the Owner role was required |
+| `Install-NeologikEnvironment.ps1` | Each warning and each error that the onboarding script logs while it handles a failure also writes the full text of the failure to the log file: each exception, inner exceptions included, and the error details from Azure. The screen keeps the short message. Before this version, the log file held only the outer message, which often hides the cause, for example "An error occurred while sending the request" |
+| `Install-NeologikEnvironment.ps1` | When the Key Vault already exists, the onboarding script reads the access model of the Key Vault, and turns on Azure role-based access control when it is off, as for a new Key Vault. Before this version, a resumed run never checked the access model |
+| `Install-NeologikEnvironment.ps1` | The messages about the resource providers use the singular for a count of one, for example "1 preview feature" |
+| `docs/TECHNICAL-REFERENCE.md` and `docs/QUICK-REFERENCE.md` | The requirements state that the Owner role must allow the assignment of all roles. The troubleshooting table names the steps that remove a condition on the Owner role |
+| `Install-NeologikEnvironment.ps1` and `Grant-NeologikAgentAccess.ps1` | The version of the onboarding kit is v5.2.3 |
 
 ## Version 5.2.2
 

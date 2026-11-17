@@ -222,7 +222,7 @@ $WarningPreference = 'Continue'
 
 # The version of the onboarding kit. The script records the version on the resource group, in the tag NeologikOnboardingKit.
 # The configuration file records the same version, in the field KitVersion.
-$script:KitVersion = 'v5.2.2'
+$script:KitVersion = 'v5.2.3'
 
 # The version of the onboarding script is the version of the onboarding kit, so the two versions never differ.
 # The script prints the version when a run starts. The configuration file records the version in the field ScriptVersion.
@@ -326,6 +326,8 @@ $script:RequiredModules = @(
 # required module and signs each script file of the module. A module also holds libraries that other
 # publishers sign, for example Json.NET. A library needs a valid signature of any publisher.
 $script:ModuleScriptExtensions = @('.ps1', '.psm1', '.psd1', '.ps1xml', '.cdxml')
+# The last error whose full text Write-Log recorded, so that the log file records each error once.
+$script:LastLoggedErrorRecord = $null
 $script:ModuleLibraryExtensions = @('.dll', '.exe')
 
 # Azure requires multi-factor authentication for every create, update and delete. This
@@ -366,6 +368,19 @@ function Write-Log {
         Write-Warning "The script could not write to the log file: $_"
     }
 
+    # A warning or an error written inside a catch block: the log file also records the full
+    # error, inner exceptions included, because the outer message often hides the cause.
+    if ($Level -eq 'Error' -or $Level -eq 'Warning') {
+        $callerItem = Get-Variable -Name '_' -Scope 1 -ValueOnly -ErrorAction SilentlyContinue
+        if ($callerItem -is [System.Management.Automation.ErrorRecord] -and
+            -not [object]::ReferenceEquals($callerItem, $script:LastLoggedErrorRecord)) {
+            $script:LastLoggedErrorRecord = $callerItem
+            foreach ($line in @(Get-NeologikErrorDetail -ErrorRecord $callerItem)) {
+                try { Add-Content -Path $script:LogFile -Value "[$timestamp] [Detail] $line" -ErrorAction Stop } catch { }
+            }
+        }
+    }
+
     if ($LogFileOnly) { return }
 
     # Write to console. An error message goes to the console in red and throws nothing.
@@ -377,6 +392,61 @@ function Write-Log {
         'Error' { Write-Host $Message -ForegroundColor Red }
         'Success' { Write-Host $Message -ForegroundColor Green }
     }
+}
+
+function Get-NeologikErrorDetail {
+    <#
+    .SYNOPSIS
+        Returns the full text of an error: each exception in the chain, with its type and
+        message, inner exceptions included, and the error details that Azure returned.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Management.Automation.ErrorRecord]$ErrorRecord
+    )
+
+    $lines = @()
+    $exception = $ErrorRecord.Exception
+    $depth = 0
+    while ($exception -and $depth -lt 10) {
+        $prefix = if ($depth -eq 0) { 'Exception' } else { "Inner exception $depth" }
+        $lines += "${prefix}: $($exception.GetType().FullName): $($exception.Message)"
+        $exception = $exception.InnerException
+        $depth++
+    }
+    if ($ErrorRecord.ErrorDetails -and $ErrorRecord.ErrorDetails.Message) {
+        $lines += "Error details: $($ErrorRecord.ErrorDetails.Message)"
+    }
+    if ($ErrorRecord.InvocationInfo -and $ErrorRecord.InvocationInfo.ScriptLineNumber) {
+        $lines += "At line $($ErrorRecord.InvocationInfo.ScriptLineNumber): $(([string]$ErrorRecord.InvocationInfo.Line).Trim())"
+    }
+    return $lines
+}
+
+function Format-NeologikCount {
+    <#
+    .SYNOPSIS
+        Returns a count with the singular or the plural noun, for example '1 preview feature'.
+    #>
+    param([int]$Count, [string]$Singular, [string]$Plural)
+    if ($Count -eq 1) { return "$Count $Singular" }
+    return "$Count $Plural"
+}
+
+function Get-NeologikOwnerConditionHelp {
+    <#
+    .SYNOPSIS
+        Returns the steps that remove the condition on an Owner role assignment, so that the
+        holder can assign every role, privileged administrator roles included.
+    #>
+    return @(
+        "Remove the condition on the Owner role of the signed-in user:",
+        "  1. In the Azure portal, open the subscription, then Access control (IAM), then Role assignments.",
+        "  2. On the Owner row of the signed-in user, choose View/Edit in the Condition column.",
+        "  3. Select 'Allow user to assign all roles (highly privileged)', then save.",
+        "  4. Run the script again. Choose Y to resume."
+    )
 }
 
 function Initialize-ConfigurationFile {
@@ -1608,10 +1678,25 @@ function Test-RequiredPermissions {
             $roleAssignments = Get-AzRoleAssignment -Scope "/subscriptions/$SubscriptionId" -ObjectId $currentUser.id -ErrorAction Stop
         }
         
-        $isOwner = $roleAssignments | Where-Object { $_.RoleDefinitionName -eq 'Owner' }
+        # An Owner assignment with a condition, such as the Azure portal's limit "all roles except
+        # privileged administrator roles", cannot assign Role Based Access Control Administrator.
+        # The run would stop halfway, so the check stops the run before any change.
+        $ownerAssignments = @($roleAssignments | Where-Object { $_.RoleDefinitionName -eq 'Owner' })
+        $fullOwnerAssignments = @($ownerAssignments | Where-Object { [string]::IsNullOrWhiteSpace([string]$_.Condition) })
 
-        if ($isOwner) {
+        if ($fullOwnerAssignments.Count -gt 0) {
             Write-Log "The user holds the Owner role on the subscription" -Level Success
+        }
+        elseif ($ownerAssignments.Count -gt 0) {
+            Write-Log "The Owner role of the user on the subscription has a condition. Condition: $([string]$ownerAssignments[0].Condition)" -Level Error
+            Write-Host ""
+            Write-Host "The Owner role of the signed-in user on the subscription has a condition, such as" -ForegroundColor Yellow
+            Write-Host "'all roles except privileged administrator roles'. The script assigns Role Based Access" -ForegroundColor Yellow
+            Write-Host "Control Administrator, a privileged administrator role, to the deployment identity." -ForegroundColor Yellow
+            Write-Host "The script changed nothing." -ForegroundColor Yellow
+            foreach ($helpLine in Get-NeologikOwnerConditionHelp) { Write-Host $helpLine -ForegroundColor Cyan }
+            Write-Host ""
+            throw "Insufficient permissions: the Owner role of the user on the subscription has a condition. The script requires an Owner role that can assign all roles."
         }
         else {
             throw "The user does not hold the Owner role on the subscription. The script requires the Owner role."
@@ -2859,11 +2944,14 @@ function Set-NeologikConditionedRole {
                 }
             }
             elseif ($_.Exception.Message -match "Forbidden|not authorized") {
-                Write-Log "ERROR: Insufficient permissions to assign $roleName role" -Level Error
-                Write-Log "Required role: Owner on the subscription" -Level Error
+                $azureError = $_.Exception.Message
+                Write-Log "ERROR: Azure refused the assignment of the role $roleName. Azure's error: $azureError" -Level Error
                 Write-Host "`n[X] PERMISSION ERROR" -ForegroundColor Red
-                Write-Host "A user who holds the Owner role on the subscription must run this script." -ForegroundColor Yellow
-                throw "Insufficient permissions: Owner role at subscription level required to assign $roleName"
+                Write-Host "Azure refused the assignment of the role '$roleName'. Azure's error: $azureError" -ForegroundColor Yellow
+                Write-Host "The likely cause: the Owner role of the signed-in user on the subscription has the condition" -ForegroundColor Yellow
+                Write-Host "'all roles except privileged administrator roles'." -ForegroundColor Yellow
+                foreach ($helpLine in Get-NeologikOwnerConditionHelp) { Write-Host $helpLine -ForegroundColor Cyan }
+                throw "Insufficient permissions: Azure refused the assignment of $roleName. Azure's error: $azureError"
             }
             elseif ($_.Exception.Message -match "does not exist|cannot be found|BadRequest") {
                 $retryCount++
@@ -3068,22 +3156,19 @@ function Set-AppRegistrationRoles {
                     catch {
                         # Azure refused the role assignment because a permission is missing
                         if ($_.Exception.Message -match "Forbidden|not authorized") {
-                            Write-Log "ERROR: Insufficient permissions to assign $roleName role" -Level Error
-                            Write-Log "Required role: Owner on the subscription" -Level Error
+                            $azureError = $_.Exception.Message
+                            Write-Log "ERROR: Azure refused the assignment of the role $roleName. Azure's error: $azureError" -Level Error
                             Write-Host "`n[X] PERMISSION ERROR" -ForegroundColor Red
                             Write-Host "================================================================" -ForegroundColor Red
                             Write-Host ""
-                            Write-Host "The signed-in account lacks a role that the script requires." -ForegroundColor Yellow
+                            Write-Host "Azure refused the assignment of the role '$roleName' to the service principal." -ForegroundColor Yellow
+                            Write-Host "Azure's error: $azureError" -ForegroundColor Yellow
                             Write-Host ""
-                            Write-Host "Required Permissions:" -ForegroundColor Cyan
-                            Write-Host "  [X] Owner role on the subscription: MISSING" -ForegroundColor Red
-                            Write-Host "  ? Global Administrator role in Microsoft Entra ID" -ForegroundColor Gray
+                            Write-Host "The likely cause: the signed-in user does not hold Owner on the subscription, or the Owner" -ForegroundColor Yellow
+                            Write-Host "role has the condition 'all roles except privileged administrator roles'." -ForegroundColor Yellow
+                            foreach ($helpLine in Get-NeologikOwnerConditionHelp) { Write-Host $helpLine -ForegroundColor Cyan }
                             Write-Host ""
-                            Write-Host "Current problem: the script cannot assign the role '$roleName' to the service principal." -ForegroundColor Yellow
-                            Write-Host ""
-                            Write-Host "A user who holds the Owner role on the subscription must run this script." -ForegroundColor Yellow
-                            Write-Host ""
-                            throw "Insufficient permissions: Owner role at subscription level required to assign $roleName"
+                            throw "Insufficient permissions: Azure refused the assignment of $roleName. Azure's error: $azureError"
                         }
                         elseif ($_.Exception.Message -match "does not exist|cannot be found|BadRequest") {
                             $retryCount++
@@ -3578,6 +3663,43 @@ function New-NeologikAgentBlueprint {
 
 #region Key Vault
 
+function Enable-NeologikKeyVaultRbac {
+    <#
+    .SYNOPSIS
+        Turns on Azure role-based access control on a Key Vault.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ResourceGroupName,
+
+        [Parameter(Mandatory = $true)]
+        [string]$KeyVaultName
+    )
+
+    Write-Log "Turning on Azure role-based access control on the Key Vault..." -Level Info
+    try {
+        # The parameter is a switch
+        Update-AzKeyVault -ResourceGroupName $ResourceGroupName `
+            -VaultName $KeyVaultName `
+            -EnableRbacAuthorization `
+            -ErrorAction Stop | Out-Null
+    }
+    catch {
+        if ($_.Exception.Message -match "parameter.*EnableRbacAuthorization|Cannot find") {
+            # A version of the module without the switch: set the property on the resource
+            Write-Log "Turning on Azure role-based access control through Azure Resource Manager..." -Level Warning
+
+            $keyVaultResource = Get-AzResource -ResourceId "/subscriptions/$((Get-AzContext).Subscription.Id)/resourceGroups/$ResourceGroupName/providers/Microsoft.KeyVault/vaults/$KeyVaultName"
+            $keyVaultResource.Properties.enableRbacAuthorization = $true
+            $null = Set-AzResource -ResourceId $keyVaultResource.ResourceId -Properties $keyVaultResource.Properties -Force
+        }
+        else {
+            throw
+        }
+    }
+}
+
 function New-NeologikKeyVault {
     <#
     .SYNOPSIS
@@ -3620,6 +3742,17 @@ function New-NeologikKeyVault {
         if ($existingKv) {
             Write-Log "Key Vault '$KeyVaultName' already exists" -Level Info
             $keyVault = $existingKv
+            # Azure can create the Key Vault and lose the answer, so an earlier run may have stopped
+            # before the switch to Azure role-based access control. A resumed run checks the setting.
+            if ($existingKv.EnableRbacAuthorization) {
+                Write-Log "The Key Vault uses Azure role-based access control" -Level Info
+            }
+            else {
+                Write-Log "The Key Vault does not use Azure role-based access control. The script turns it on..." -Level Info
+                Enable-NeologikKeyVaultRbac -ResourceGroupName $ResourceGroupName -KeyVaultName $KeyVaultName
+                Write-Log "The Key Vault uses Azure role-based access control" -Level Success
+                $keyVault = Get-AzKeyVault -ResourceGroupName $ResourceGroupName -VaultName $KeyVaultName
+            }
         }
         else {
             Write-Log "Creating the Key Vault $KeyVaultName..." -Level Info
@@ -3636,27 +3769,7 @@ function New-NeologikKeyVault {
                 -ErrorAction Stop
 
             # Turn on Azure role-based access control
-            Write-Log "Turning on Azure role-based access control on the Key Vault..." -Level Info
-            try {
-                # The parameter is a switch
-                Update-AzKeyVault -ResourceGroupName $ResourceGroupName `
-                    -VaultName $KeyVaultName `
-                    -EnableRbacAuthorization `
-                    -ErrorAction Stop
-            }
-            catch {
-                if ($_.Exception.Message -match "parameter.*EnableRbacAuthorization|Cannot find") {
-                    # A version of the module without the switch: set the property on the resource
-                    Write-Log "Turning on Azure role-based access control through Azure Resource Manager..." -Level Warning
-                    
-                    $keyVaultResource = Get-AzResource -ResourceId "/subscriptions/$((Get-AzContext).Subscription.Id)/resourceGroups/$ResourceGroupName/providers/Microsoft.KeyVault/vaults/$KeyVaultName"
-                    $keyVaultResource.Properties.enableRbacAuthorization = $true
-                    $null = Set-AzResource -ResourceId $keyVaultResource.ResourceId -Properties $keyVaultResource.Properties -Force
-                }
-                else {
-                    throw
-                }
-            }
+            Enable-NeologikKeyVaultRbac -ResourceGroupName $ResourceGroupName -KeyVaultName $KeyVaultName
 
             Write-Log "Key Vault created, with Azure role-based access control" -Level Success
             
@@ -3852,7 +3965,7 @@ function Get-PlatformResourceProviderList {
 
     $platformProviders = @($providers | Where-Object { $script:OnboardingProviders -notcontains $_ })
     $ordered = @($script:OnboardingProviders) + $platformProviders
-    Write-Log "Resource provider list read from ${path}: $($ordered.Count) resource providers and $($features.Count) preview features" -Level Info
+    Write-Log "Resource provider list read from ${path}: $(Format-NeologikCount $ordered.Count 'resource provider' 'resource providers') and $(Format-NeologikCount $features.Count 'preview feature' 'preview features')" -Level Info
     return [pscustomobject]@{
         Providers           = [string[]]$ordered
         OnboardingProviders = [string[]]@($script:OnboardingProviders)
@@ -3886,7 +3999,7 @@ function Start-ResourceProviderRegistration {
         [hashtable[]]$Features = @()
     )
 
-    Write-Log "Submitting the registrations of $($Providers.Count) resource providers and $($Features.Count) preview features..." -Level Info
+    Write-Log "Submitting the registrations of $(Format-NeologikCount $Providers.Count 'resource provider' 'resource providers') and $(Format-NeologikCount $Features.Count 'preview feature' 'preview features')..." -Level Info
     $submitted = 0
     $alreadyRegistered = 0
 
@@ -3974,7 +4087,7 @@ function Wait-ResourceProviderRegistration {
     }
     if ($pendingProviders.Count -eq 0 -and $pendingFeatures.Count -eq 0) { return @() }
 
-    Write-Log "Waiting for $($pendingProviders.Count) resource providers and $($pendingFeatures.Count) preview features. The wait ends after ${TimeoutSeconds} seconds..." -Level Info
+    Write-Log "Waiting for $(Format-NeologikCount $pendingProviders.Count 'resource provider' 'resource providers') and $(Format-NeologikCount $pendingFeatures.Count 'preview feature' 'preview features'). The wait ends after ${TimeoutSeconds} seconds..." -Level Info
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $resubmitted = @{}
 
@@ -4087,8 +4200,9 @@ function Complete-ResourceProviderRegistration {
     $remaining = Wait-ResourceProviderRegistration -Providers $ProviderList.Providers -Features $ProviderList.Features -TimeoutSeconds 600
     $script:ConfigData['ResourceProvidersPending'] = @($remaining)
     if ($remaining.Count -eq 0) {
-        Write-Log "All $($ProviderList.Providers.Count) resource providers and $($ProviderList.Features.Count) preview features are registered" -Level Success
-        Write-Host "  Resource providers: all $($ProviderList.Providers.Count) resource providers and $($ProviderList.Features.Count) preview features are registered." -ForegroundColor Green
+        $registeredText = "$(Format-NeologikCount $ProviderList.Providers.Count 'resource provider' 'resource providers') and $(Format-NeologikCount $ProviderList.Features.Count 'preview feature' 'preview features')"
+        Write-Log "All $registeredText are registered" -Level Success
+        Write-Host "  Resource providers: all $registeredText are registered." -ForegroundColor Green
         return
     }
     Write-Host ""
@@ -6415,7 +6529,7 @@ function Start-NeologikOnboarding {
     Write-SummaryRow 'System Task Managed Identity' $script:ConfigData['SystemTaskIdentityName']
         Write-SummaryRow 'Solution Name' $script:ConfigData['SolutionName']
         Write-SummaryRow 'Solution Short Name' $script:ConfigData['SolutionShortName']
-        Write-SummaryRow 'Provider Registration' "$($script:ProviderList.Providers.Count) resource providers and $($script:ProviderList.Features.Count) preview features, from resource-providers.txt"
+        Write-SummaryRow 'Provider Registration' "$(Format-NeologikCount $script:ProviderList.Providers.Count 'resource provider' 'resource providers') and $(Format-NeologikCount $script:ProviderList.Features.Count 'preview feature' 'preview features'), from resource-providers.txt"
         $tagsSummary = if ($script:ConfigData['ResourceTagsEnabled']) {
             $customCount = @($script:ConfigData['ResourceTagsCustom'].Keys).Count
             if ($customCount -gt 0) { "Yes, with $customCount custom tags" } else { 'Yes' }
