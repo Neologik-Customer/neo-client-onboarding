@@ -41,7 +41,7 @@ The onboarding kit has a version, which follows the version of the Neologik Plat
 
 | Requirement | Detail |
 |---|---|
-| Azure role | Owner on the subscription. The Contributor role is not enough, because the onboarding script assigns Azure roles |
+| Azure role | Owner on the subscription, with no condition: the Owner role must allow the assignment of all roles. The Contributor role is not enough, because the onboarding script assigns Azure roles. An Owner role with the condition "all roles except privileged administrator roles" is not enough either, because the onboarding script assigns Role Based Access Control Administrator |
 | Microsoft Entra role | Global Administrator. See [Actions that need the Global Administrator role](#actions-that-need-the-global-administrator-role) |
 | Workstation | Windows 10 or Windows 11 |
 | PowerShell | PowerShell 7.4 or later. When the version is older, the onboarding script asks whether to update PowerShell |
@@ -503,7 +503,7 @@ A Neologik engineer then imports the certificate into Neologik's central Key Vau
 | The onboarding script reports that a PowerShell module failed the signature check | A file of a downloaded module has no valid signature, or a script file has the signature of another publisher | Run the onboarding script again later. When the check fails again, email the log to support@neologik.ai |
 | The onboarding script reports that the PowerShell installer failed the signature check | The downloaded installer has no valid signature of Microsoft Corporation | Install PowerShell 7 from https://aka.ms/powershell and open PowerShell 7 |
 | The sign-in fails | The account or the tenant is wrong, or the workstation holds an old session | Run the onboarding script again. Type `Y` at the question `Sign in to Azure again? (default: N)` |
-| "Insufficient permissions" | The account lacks Owner on the subscription or lacks Global Administrator | Obtain the role. Then run the onboarding script again |
+| "Insufficient permissions" | The account lacks Owner on the subscription or lacks Global Administrator, or the Owner role has a condition | Obtain the role. For an Owner role with a condition: in the Azure portal, open the subscription, then **Access control (IAM)**, then **Role assignments**. On the **Owner** row, choose **View/Edit** in the **Condition** column, select **Allow user to assign all roles (highly privileged)** and save. Then run the onboarding script again |
 | The onboarding script cannot invite a guest | The external collaboration settings of your tenant prevent invitations | Allow guest invitations in Microsoft Entra ID. Alternatively, create the accounts yourself and choose to add existing accounts |
 | A role assignment reports "BadRequest" | Microsoft Entra ID has not yet copied a new service principal or managed identity to every server | No action. The onboarding script tries again |
 | The onboarding script reports that a resource already exists | An earlier run created the resource | No action. The onboarding script uses the existing resource |
