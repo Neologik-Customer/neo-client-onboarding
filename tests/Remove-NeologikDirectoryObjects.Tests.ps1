@@ -30,7 +30,7 @@ BeforeAll {
         $global:RemovalTest.ConnectTenant = $TenantId
         $global:RemovalTest.UsedDeviceCode = [bool]$UseDeviceCode
     }
-    function Install-Module { [CmdletBinding()] param($Name, $Scope, [switch]$Force) }
+    function Install-Module { [CmdletBinding()] param($Name, $RequiredVersion, $Scope, [switch]$Force) }
     function Get-MgContext { [CmdletBinding()] param() [pscustomobject]@{ TenantId = 'tenant-1'; Account = 'admin@contoso.com' } }
     function Read-Host { param($Prompt) $global:RemovalTest.Prompted = $true; $global:RemovalTest.Answer }
     function Invoke-MgGraphRequest {
@@ -220,7 +220,7 @@ Context 'Signature check of the module that the script installs' {
         $global:RemovalTest.Signatures = @{}
         $global:RemovalTest.ConnectScopes = $null
         Mock Get-Module { & (Get-Command -Name Get-Module -CommandType Cmdlet) @PesterBoundParameters }
-        Mock Install-Module { param($Name) $null = New-RemovalTestModule -Name $Name -Version '2.38.0' }
+        Mock Install-Module { param($Name, $RequiredVersion) $null = New-RemovalTestModule -Name $Name -Version $RequiredVersion }
         # Each file has a valid signature of Microsoft Corporation, unless a test names the end of the path of the file.
         Mock Get-AuthenticodeSignature {
             $path = if ($LiteralPath) { [string]$LiteralPath } else { [string]$FilePath }

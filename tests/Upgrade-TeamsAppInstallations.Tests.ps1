@@ -27,7 +27,7 @@ BeforeAll {
     # Stand-ins for the commands that the script calls: a command must exist before Pester can mock it.
     function Get-PSRepository { [CmdletBinding()] param($Name) [pscustomobject]@{ Name = 'PSGallery'; InstallationPolicy = 'Trusted' } }
     function Set-PSRepository { [CmdletBinding()] param($Name, $InstallationPolicy) }
-    function Install-Module { [CmdletBinding()] param($Name, $Scope, [switch]$Force, [switch]$AllowClobber) }
+    function Install-Module { [CmdletBinding()] param($Name, $RequiredVersion, $Scope, [switch]$Force, [switch]$AllowClobber) }
     function Connect-MgGraph {
         [CmdletBinding()]
         param($Scopes, $TenantId, $Audience, [switch]$NoWelcome, [switch]$UseDeviceAuthentication)
@@ -81,7 +81,7 @@ BeforeEach {
         $match = @($global:UpgradeTest.Signatures.Keys | Where-Object { $path -like "*$_" }) | Select-Object -First 1
         if ($match) { $global:UpgradeTest.Signatures[$match] } else { New-UpgradeSignature }
     }
-    Mock Install-Module { param($Name) $null = New-UpgradeTestModule -Name $Name }
+    Mock Install-Module { param($Name, $RequiredVersion) $null = New-UpgradeTestModule -Name $Name -Version $RequiredVersion }
     Mock Import-Module { } -ParameterFilter { "$Name" -like 'Microsoft.Graph.*' }
 }
 
@@ -89,15 +89,15 @@ AfterEach {
     $env:PSModulePath = $global:UpgradeTest.SavedModulePath
 }
 
-It 'parses without errors, holds only standard ASCII and reports version v0.2.3' {
+It 'parses without errors, holds only standard ASCII and reports version v0.2.4' {
     $tokens = $null; $errors = $null
     [void][System.Management.Automation.Language.Parser]::ParseFile($script:SourcePath, [ref]$tokens, [ref]$errors)
     @($errors).Count | Should -Be 0
     $bytes = [System.IO.File]::ReadAllBytes($script:SourcePath)
     @($bytes | Where-Object { $_ -gt 127 }).Count | Should -Be 0
     $text = Get-Content -Raw -LiteralPath $script:SourcePath
-    $text | Should -Match ([regex]::Escape("`$script:Version = 'v0.2.3'"))
-    $text | Should -Match ([regex]::Escape('Version: v0.2.3'))
+    $text | Should -Match ([regex]::Escape("`$script:Version = 'v0.2.4'"))
+    $text | Should -Match ([regex]::Escape('Version: v0.2.4'))
 }
 
 It 'installs the missing modules, checks each file and then signs in' {
@@ -121,7 +121,7 @@ It 'removes the installed modules and stops with exit code 1 before the import a
 }
 
 It 'stops when a script file of the module that an installed module requires has the signature of another publisher, and removes only the modules of the run' {
-    $authentication = New-UpgradeTestModule -Name 'Microsoft.Graph.Authentication'
+    $authentication = New-UpgradeTestModule -Name 'Microsoft.Graph.Authentication' -Version '2.40.0'
     $global:UpgradeTest.Signatures['Microsoft.Graph.Authentication.psm1'] = New-UpgradeSignature -Subject 'CN=Contoso Ltd, O=Contoso Ltd, L=London, C=GB'
     $log = Invoke-UpgradeRun
     $LASTEXITCODE | Should -Be 1
@@ -129,8 +129,8 @@ It 'stops when a script file of the module that an installed module requires has
     Should -Invoke Install-Module -Times 2 -Exactly
     $log | Should -Match 'Microsoft\.Graph\.Authentication\.psm1: the signer is not Microsoft Corporation'
     Test-Path -LiteralPath $authentication | Should -BeTrue -Because 'the script did not install the module in this run'
-    Test-Path -LiteralPath (Join-Path $global:UpgradeTest.ModuleRoot 'Microsoft.Graph.Users\2.38.0') | Should -BeFalse
-    Test-Path -LiteralPath (Join-Path $global:UpgradeTest.ModuleRoot 'Microsoft.Graph.Teams\2.38.0') | Should -BeFalse
+    Test-Path -LiteralPath (Join-Path $global:UpgradeTest.ModuleRoot 'Microsoft.Graph.Users\2.40.0') | Should -BeFalse
+    Test-Path -LiteralPath (Join-Path $global:UpgradeTest.ModuleRoot 'Microsoft.Graph.Teams\2.40.0') | Should -BeFalse
 }
 
 It 'checks no file when the modules are already installed' {
