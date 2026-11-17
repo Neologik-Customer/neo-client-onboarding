@@ -57,7 +57,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$script:Version = '1.1'
+$script:Version = '1.2'
+# The version of Microsoft Graph PowerShell that the script installs when the module is
+# missing. Every file of this version carries a valid signature of Microsoft Corporation.
+$script:GraphModuleVersion = '2.40.0'
 $script:Graph = 'https://graph.microsoft.com/v1.0'
 $script:GraphBeta = 'https://graph.microsoft.com/beta'
 $script:GraphScopes = @(
@@ -288,7 +291,7 @@ function Assert-NeologikModuleSignature {
     $queue = [System.Collections.Generic.Queue[object]]::new()
 
     foreach ($module in $Modules) {
-        $found = Find-NeologikInstalledModule -Name $module.Name -MinimumVersion $module.MinVersion
+        $found = Find-NeologikInstalledModule -Name $module.Name -MinimumVersion $module.MinVersion -RequiredVersion $module.InstallVersion
         if ($found) {
             $installed += $found
             $queue.Enqueue($found)
@@ -352,11 +355,11 @@ Write-Host "  Script version: $($script:Version)" -ForegroundColor Gray
 
 # --- Sign in -------------------------------------------------------------------------------------
 if (-not (Get-Module -ListAvailable -Name Microsoft.Graph.Authentication)) {
-    Write-Host "Installing the module Microsoft.Graph.Authentication for your user account..." -ForegroundColor Cyan
-    Install-Module -Name Microsoft.Graph.Authentication -Scope CurrentUser -Force
+    Write-Host "Installing the module Microsoft.Graph.Authentication, version $($script:GraphModuleVersion), for your user account..." -ForegroundColor Cyan
+    Install-Module -Name Microsoft.Graph.Authentication -RequiredVersion $script:GraphModuleVersion -Scope CurrentUser -Force
     # Check the signature of each file that the download brought, before the script imports the module.
     try {
-        Assert-NeologikModuleSignature -Modules @(@{ Name = 'Microsoft.Graph.Authentication'; MinVersion = '' })
+        Assert-NeologikModuleSignature -Modules @(@{ Name = 'Microsoft.Graph.Authentication'; MinVersion = ''; InstallVersion = $script:GraphModuleVersion })
     }
     catch {
         Write-Host $_.Exception.Message -ForegroundColor Red

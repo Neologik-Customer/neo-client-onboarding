@@ -128,4 +128,23 @@ It 'ships an example answer file that parses and names no cost report recipient'
     $json.PSObject.Properties.Name | Should -Not -Contain 'budgetCostReportEmailRecipients'
 }
 
+It 'uploads the configuration file before the slow resource provider registrations, and again at the end' {
+    $text = Get-Content -Raw -LiteralPath $script:ScriptPath
+    $firstUpload = $text.IndexOf('Export-ConfigurationData -WithoutSummary')
+    $registrations = $text.IndexOf('Start-ResourceProviderRegistration -Providers $script:ProviderList.PlatformProviders')
+    $kitTag = $text.IndexOf('Set-NeologikKitVersionTag -ResourceId', [Math]::Max($registrations, 0))
+    $finalExport = $text.IndexOf("Export-ConfigurationData`r`n", [Math]::Max($kitTag, 0))
+    if ($finalExport -lt 0) { $finalExport = $text.IndexOf("Export-ConfigurationData`n", [Math]::Max($kitTag, 0)) }
+    $firstUpload | Should -BeGreaterThan 0
+    $registrations | Should -BeGreaterThan $firstUpload
+    $kitTag | Should -BeGreaterThan $registrations
+    $finalExport | Should -BeGreaterThan $kitTag
+}
+
+It 'registers no feature that the Neologik Platform does not use' {
+    $list = Get-Content -Raw (Join-Path (Split-Path -Parent $PSScriptRoot) 'resource-providers.txt')
+    $list | Should -Not -Match 'AzureLinuxCVMPreview'
+    $list | Should -Match '(?m)^Microsoft\.Compute/EncryptionAtHost\s*$'
+}
+
 }
