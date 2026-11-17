@@ -269,7 +269,7 @@ When you choose tags, the onboarding script tags the resource group and each oth
 | `Solution` | The short name, for example `abcprd01` |
 | `DeploymentDate` | The date of the run |
 
-The onboarding script also adds the tag `NeologikOnboardingKit` to the resource group. The tag records the version of the onboarding kit that ran, the value of `$script:KitVersion`. The onboarding script adds the tag `NeologikOnboardingKit` even when you choose no tags. A resource group that an earlier version prepared keeps the earlier version until step 15c. The Neologik Platform reads the tag before an upgrade.
+The onboarding script also adds the tag `NeologikOnboardingKit` to the resource group. The tag records the version of the onboarding kit that ran, the value of `$script:KitVersion`. The onboarding script adds the tag `NeologikOnboardingKit` even when you choose no tags. A resource group that an earlier version prepared keeps the earlier version until step 15d. The Neologik Platform reads the tag before an upgrade.
 
 ### Guest users
 
@@ -411,8 +411,9 @@ Azure takes some minutes to register a resource provider. The onboarding script 
 1. The onboarding script checks your roles.
 2. The onboarding script submits the registrations of the five resource providers that the onboarding script needs, and continues with the other steps.
 3. Before the onboarding script creates a resource, the onboarding script confirms the resource provider of that resource.
-4. After the managed identities, the onboarding script submits the registrations of the other resource providers and the preview features.
-5. Before the onboarding script writes the configuration file, the onboarding script confirms every registration.
+4. After the managed identities, the onboarding script writes the configuration file and uploads the configuration file and the log. Neologik can start work from this point.
+5. The onboarding script then submits the registrations of the other resource providers and the preview feature.
+6. The onboarding script confirms every registration, then writes the configuration file again and uploads the configuration file and the full log again.
 
 A registration can still be in progress at the end of the run. The onboarding script then lists the resource provider before the completion summary. The configuration file lists the resource provider under `ResourceProvidersPending`. Run this command before the deployment:
 

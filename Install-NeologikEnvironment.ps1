@@ -1764,7 +1764,7 @@ function New-NeologikResourceGroup {
         }
 
         # The resource group records the version of the onboarding kit. When an earlier version of the onboarding kit
-        # prepared the resource group, the tag keeps that version until step 15c, so the tag never names a step that did not run.
+        # prepared the resource group, the tag keeps that version until step 15d, so the tag never names a step that did not run.
         # The write then changes no value, and Azure still checks multi-factor authentication for the write.
         $earlierKitVersion = if ($rg.Tags) { [string]$rg.Tags['NeologikOnboardingKit'] } else { '' }
         if ($earlierKitVersion) {
@@ -3780,7 +3780,7 @@ function New-NeologikKeyVault {
 # The resource providers of the resources that the script creates: the resource group, the Key Vault,
 # the storage account, the managed identities, and Microsoft.Compute for the storage account. The script submits
 # these registrations at step 5c, after the check of the roles, and confirms each registration before the script
-# creates the resource. The script submits every other entry at step 15b, after the managed identities.
+# creates the resource. The script submits every other entry at step 15c, after the first upload of the configuration file.
 # resource-providers.txt must list each of these resource providers.
 $script:OnboardingProviders = @(
     'Microsoft.Resources',
@@ -3869,7 +3869,7 @@ function Start-ResourceProviderRegistration {
         features. The function does not wait for the registrations.
     .DESCRIPTION
         Azure completes a registration while the script continues. Step 5c submits
-        the resource providers that the script needs. Step 15b submits the other
+        the resource providers that the script needs. Step 15c submits the other
         resource providers and the preview features.
         Wait-ResourceProviderRegistration confirms the registrations later.
 
@@ -4655,10 +4655,15 @@ function Copy-NeologikFileToStorage {
 function Export-ConfigurationData {
     <#
     .SYNOPSIS
-        Writes the configuration file and shows the completion summary.
+        Writes the configuration file, uploads the configuration file and the log, and
+        shows the completion summary. With -WithoutSummary, the function writes and
+        uploads the files and shows no summary.
     #>
     [CmdletBinding()]
-    param()
+    param(
+        [Parameter(Mandatory = $false)]
+        [switch]$WithoutSummary
+    )
 
     Write-Log "Writing the configuration file..." -Level Info
 
@@ -4728,6 +4733,8 @@ function Export-ConfigurationData {
                 -Description "Log file" `
                 -MaxRetries $uploadRetries
         }
+
+        if ($WithoutSummary) { return }
 
         # Show the summary
         Write-Host "`n" -NoNewline
@@ -5589,8 +5596,9 @@ function Start-NeologikOnboarding {
 
         # Step 5c: Submit the registration of the five resource providers that the script needs: the resource group,
         # the Key Vault, the storage account and the managed identities. Azure completes the registrations while the
-        # script continues. The script confirms each resource provider before the creation of the resource. Step 15b
-        # submits every other resource provider and every preview feature, and confirms the whole list before the export.
+        # script continues. The script confirms each resource provider before the creation of the resource. Step 15c
+        # submits every other resource provider and every preview feature after the first upload of the configuration
+        # file, and confirms the whole list before the final export.
         Start-ResourceProviderRegistration -Providers $script:ProviderList.OnboardingProviders
 
         # Step 6: Collect the configuration. A resumed run skips this step when the checkpoint
@@ -6581,8 +6589,8 @@ function Start-NeologikOnboarding {
             -SponsorUserId $script:ConfigData['CurrentUserId']
 
         # The script has no step 12d and no step 13. Step 5c submits the resource provider registrations that the script needs.
-        # Step 15b submits the other registrations and confirms every registration, before the script writes
-        # the configuration file.
+        # Step 15b uploads the configuration file. Step 15c then submits the other registrations and confirms
+        # every registration, before the script writes the configuration file again.
 
         # Step 14: Create the storage account and the containers. The administrator decided the name in
         # step 6. When a checkpoint holds no name, the script uses the standard name.
@@ -6614,7 +6622,14 @@ function Start-NeologikOnboarding {
             -DirectoryIdentityName ([string]$script:ConfigData['DirectoryIdentityName']) `
             -SystemTaskIdentityName ([string]$script:ConfigData['SystemTaskIdentityName'])
 
-        # Step 15b: Submit the registration of every other resource provider and every preview feature in the list.
+        # Step 15b: Write the configuration file, and upload the configuration file and the log, before the
+        # registrations of step 15c. Neologik can then start work while Azure registers the resource providers.
+        # This first upload lists every resource provider and preview feature of step 15c under ResourceProvidersPending.
+        $script:ConfigData['ResourceProvidersPending'] = @($script:ProviderList.PlatformProviders) +
+            @($script:ProviderList.Features | ForEach-Object { "$($_.Provider)/$($_.Feature)" })
+        Export-ConfigurationData -WithoutSummary
+
+        # Step 15c: Submit the registration of every other resource provider and every preview feature in the list.
         # The deployment of the Neologik Platform needs them. This run does not. Then confirm every resource provider
         # and every preview feature in the list. The script reports each entry that is still in progress, and writes
         # the entry to the configuration file as ResourceProvidersPending.
@@ -6622,10 +6637,11 @@ function Start-NeologikOnboarding {
         Complete-ResourceProviderRegistration -ProviderList $script:ProviderList
         Complete-OnboardingStep 'ResourceProviders'
 
-        # Step 15c: Record this version of the onboarding kit on the resource group. Every step of this version is now complete.
+        # Step 15d: Record this version of the onboarding kit on the resource group. Every step of this version is now complete.
         Set-NeologikKitVersionTag -ResourceId "/subscriptions/$($script:ConfigData['SubscriptionId'])/resourceGroups/$($script:ResourceGroupName)"
 
-        # Step 16: Write the configuration file
+        # Step 16: Write the configuration file again with the result of the registrations, upload the
+        # configuration file and the full log again, and show the summary
         Export-ConfigurationData
 
         # Delete the checkpoint when the run is complete
