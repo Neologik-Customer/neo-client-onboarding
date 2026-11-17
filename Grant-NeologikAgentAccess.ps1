@@ -276,6 +276,9 @@ $script:ExchangeEndpoint = @{ Name = 'Exchange Online'; Uri = 'https://outlook.o
 # ExchangeOnlineManagement 3.0 or later.
 $script:GraphModuleMinimumVersion = [version]'2.0.0'
 $script:ExchangeModuleMinimumVersion = [version]'3.0.0'
+# The version of Microsoft Graph PowerShell that the script installs when a module is
+# missing. Every file of this version carries a valid signature of Microsoft Corporation.
+$script:GraphModuleVersion = [version]'2.40.0'
 $script:GraphModules = @(
     'Microsoft.Graph.Authentication',
     'Microsoft.Graph.Applications'
@@ -285,7 +288,7 @@ $script:Summary = @()
 $script:State = @{}
 # The version of the onboarding kit that ships the script. The header, the log file
 # and the summary file name the version.
-$script:KitVersion = 'v5.2.1'
+$script:KitVersion = 'v5.2.2'
 # The log file of the run. The script writes every message to the log file from the
 # first line. The reason a run ended before its steps, for the summary file.
 $script:LogFile = $null
@@ -520,8 +523,13 @@ function Get-NeologikLoadedModuleVersion {
 }
 
 function Install-NeologikModule {
-    param([string]$Name, [version]$MinimumVersion)
-    Install-Module -Name $Name -Scope CurrentUser -Force -AllowClobber -MinimumVersion $MinimumVersion -ErrorAction Stop
+    param([string]$Name, [version]$MinimumVersion, [version]$RequiredVersion)
+    if ($RequiredVersion) {
+        Install-Module -Name $Name -Scope CurrentUser -Force -AllowClobber -RequiredVersion $RequiredVersion -ErrorAction Stop
+    }
+    else {
+        Install-Module -Name $Name -Scope CurrentUser -Force -AllowClobber -MinimumVersion $MinimumVersion -ErrorAction Stop
+    }
 }
 
 function Import-NeologikModule {
@@ -1568,7 +1576,7 @@ function Assert-NeologikModuleSignature {
     $queue = [System.Collections.Generic.Queue[object]]::new()
 
     foreach ($module in $Modules) {
-        $found = Find-NeologikInstalledModule -Name $module.Name -MinimumVersion $module.MinVersion
+        $found = Find-NeologikInstalledModule -Name $module.Name -MinimumVersion $module.MinVersion -RequiredVersion $module.InstallVersion
         if ($found) {
             $installed += $found
             $queue.Enqueue($found)
@@ -1639,21 +1647,28 @@ function Import-NeologikModuleSet {
     -Independent: each module has a version number separate from the other modules.
     The Az modules Az.Accounts, Az.Resources and Az.Sql never share a version
     number. The function imports each module at the highest version available.
+    -InstallVersion: the exact version that the function installs when a module is
+    missing. Without it, the function installs the newest version.
     #>
-    param([string[]]$Names, [version]$MinimumVersion, [string]$InstallHint, [switch]$Independent)
+    param([string[]]$Names, [version]$MinimumVersion, [version]$InstallVersion, [string]$InstallHint, [switch]$Independent)
     try {
         $installed = @()
         foreach ($name in $Names) {
             $versions = @(Get-NeologikAvailableModuleVersion -Name $name | Where-Object { $_ -ge $MinimumVersion })
             if ($versions.Count -eq 0) {
-                Write-Log "The script installs the PowerShell module $name for your user account" -Level Info
-                Install-NeologikModule -Name $name -MinimumVersion $MinimumVersion
+                if ($InstallVersion) {
+                    Write-Log "The script installs the PowerShell module $name, version $InstallVersion, for your user account" -Level Info
+                }
+                else {
+                    Write-Log "The script installs the PowerShell module $name for your user account" -Level Info
+                }
+                Install-NeologikModule -Name $name -MinimumVersion $MinimumVersion -RequiredVersion $InstallVersion
                 $installed += $name
             }
         }
         # Check the signature of each file that the download brought, before the script imports any module of the set.
         if ($installed.Count -gt 0) {
-            Assert-NeologikModuleSignature -Modules @($installed | ForEach-Object { @{ Name = $_; MinVersion = [string]$MinimumVersion } })
+            Assert-NeologikModuleSignature -Modules @($installed | ForEach-Object { @{ Name = $_; MinVersion = [string]$MinimumVersion; InstallVersion = [string]$InstallVersion } })
         }
         if ($Independent) {
             foreach ($name in $Names) { Import-NeologikModule -Name $name }
@@ -2856,8 +2871,8 @@ function Invoke-NeologikAgentAccess {
     Write-Log 'The script checks that this workstation can reach each Microsoft address' -Level Info
     if (-not (Test-NeologikPreflightEndpoint)) { return (Exit-NeologikRun 'a Microsoft address did not answer. Read the messages above') }
 
-    if (-not (Import-NeologikModuleSet -Names $script:GraphModules -MinimumVersion $script:GraphModuleMinimumVersion `
-                -InstallHint 'Install-Module Microsoft.Graph.Authentication, Microsoft.Graph.Applications -Scope CurrentUser -Force')) {
+    if (-not (Import-NeologikModuleSet -Names $script:GraphModules -MinimumVersion $script:GraphModuleMinimumVersion -InstallVersion $script:GraphModuleVersion `
+                -InstallHint "Install-Module Microsoft.Graph -RequiredVersion $($script:GraphModuleVersion) -Scope CurrentUser -Force")) {
         return (Exit-NeologikRun 'the Microsoft Graph modules did not load. Read the messages above')
     }
     if (-not (Connect-NeologikGraph)) { return (Exit-NeologikRun 'the sign-in to Microsoft Graph did not complete, or the signed-in account is not a Global Administrator. Read the messages above') }

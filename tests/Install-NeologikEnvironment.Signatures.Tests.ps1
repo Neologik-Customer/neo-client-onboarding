@@ -18,7 +18,7 @@ BeforeAll {
     if (-not (Get-Command Get-AuthenticodeSignature -ErrorAction SilentlyContinue)) {
         function Get-AuthenticodeSignature { [CmdletBinding()] param($LiteralPath, $FilePath) }
     }
-    function Install-Module { [CmdletBinding()] param($Name, $MinimumVersion, $Scope, [switch]$Force, [switch]$AllowClobber) }
+    function Install-Module { [CmdletBinding()] param($Name, $MinimumVersion, $RequiredVersion, $Scope, [switch]$Force, [switch]$AllowClobber) }
     function Get-PSRepository { [CmdletBinding()] param($Name) }
     function Set-PSRepository { [CmdletBinding()] param($Name, $InstallationPolicy) }
 
@@ -278,6 +278,46 @@ Context 'Install-RequiredModules' {
     It 'keeps a module whose files have valid signatures' {
         { Install-RequiredModules -Modules @(@{ Name = 'Contoso.Accounts'; MinVersion = '5.2.0' }) } | Should -Not -Throw
         Find-NeologikInstalledModule -Name 'Contoso.Accounts' -MinimumVersion '5.2.0' | Should -Not -BeNullOrEmpty
+    }
+
+    It 'installs the exact version that the entry names, and checks that version when a newer version is on the workstation' {
+        $null = New-TestModule -Name 'Contoso.Graph' -Version '2.41.2'
+        $script:Signatures['2.41.2\lib\Contoso.Graph.dll'] = New-Signature -Status 'NotSigned' -Subject ''
+        Mock Install-Module { param($Name, $RequiredVersion) $null = New-TestModule -Name $Name -Version $RequiredVersion }
+        { Install-RequiredModules -Modules @(@{ Name = 'Contoso.Graph'; MinVersion = '2.0.0'; InstallVersion = '2.40.0' }) } | Should -Not -Throw
+        Should -Invoke Install-Module -Times 1 -Exactly -ParameterFilter { "$RequiredVersion" -eq '2.40.0' -and -not $MinimumVersion }
+        Find-NeologikInstalledModule -Name 'Contoso.Graph' -RequiredVersion '2.40.0' | Should -Not -BeNullOrEmpty
+    }
+
+    It 'names an exact version of Microsoft Graph for the install' {
+        ($script:RequiredModules | Where-Object { $_.Name -eq 'Microsoft.Graph' }).InstallVersion | Should -Be $script:GraphModuleVersion
+        [version]$script:GraphModuleVersion | Should -Be ([version]'2.40.0')
+    }
+}
+
+Context 'Initialize-RequiredModules' {
+
+    BeforeEach {
+        Mock Install-RequiredModules { }
+    }
+
+    It 'stops with -SkipInstall when a module is missing, names the module and installs nothing' {
+        Mock Test-RequiredModules { @(@{ Name = 'Az.Accounts'; MinVersion = '5.2.0' }) }
+        { Initialize-RequiredModules -SkipInstall } | Should -Throw -ExpectedMessage '*missing: Az.Accounts.*without -SkipModuleInstall*'
+        Should -Invoke Install-RequiredModules -Times 0 -Exactly
+    }
+
+    It 'continues with -SkipInstall when every module is installed' {
+        Mock Test-RequiredModules { }
+        { Initialize-RequiredModules -SkipInstall } | Should -Not -Throw
+        Should -Invoke Install-RequiredModules -Times 0 -Exactly
+    }
+
+    It 'installs the missing modules when the administrator agrees' {
+        Mock Test-RequiredModules { @(@{ Name = 'Az.Accounts'; MinVersion = '5.2.0' }) }
+        Mock Read-Host { 'Y' }
+        { Initialize-RequiredModules } | Should -Not -Throw
+        Should -Invoke Install-RequiredModules -Times 1 -Exactly
     }
 }
 

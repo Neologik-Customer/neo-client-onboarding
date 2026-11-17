@@ -41,7 +41,7 @@ The grants script installs the PowerShell modules that the run needs, for your u
 
 | Modules | Run |
 |---|---|
-| Two Microsoft Graph modules, `Microsoft.Graph.Authentication` and `Microsoft.Graph.Applications` | Every run |
+| Two Microsoft Graph modules, `Microsoft.Graph.Authentication` and `Microsoft.Graph.Applications`. The grants script installs version 2.40.0 | Every run |
 | The Exchange Online module, `ExchangeOnlineManagement` | A run with a mailbox grants file |
 
 Before the grants script loads a module that the grants script installed, the grants script checks the Authenticode signature of each file of the module. The grants script uses the rules of the onboarding script, which [TECHNICAL-REFERENCE.md](TECHNICAL-REFERENCE.md#signature-checks) describes. When a file fails the check, the grants script removes each module that the grants script installed for the step, and loads none of those modules. The grants script then prints what to do.

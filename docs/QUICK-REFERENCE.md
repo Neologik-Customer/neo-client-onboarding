@@ -61,6 +61,7 @@ The onboarding script makes two sign-ins. Both sign-ins use the account of the a
 | Subject | Detail |
 |---|---|
 | Method | Az PowerShell, with the command `Connect-AzAccount`. The sign-in opens a browser |
+| Tenant | Before a new sign-in, the onboarding script asks for the tenant ID or the domain name of the tenant that holds the Azure subscription. The sign-in then covers that tenant only. Press Enter to sign in to every tenant of your account. `-TenantId` names the tenant, and the onboarding script then asks nothing |
 | Multi-factor authentication | The sign-in requests the multi-factor authentication claim, because Azure requires the claim for each write |
 | Alternative method | A device code, when the browser sign-in fails |
 | Existing session | When the workstation already holds an Azure session, the onboarding script asks whether to use the session |

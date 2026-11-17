@@ -37,7 +37,9 @@
     The Azure region for the resources. Default: 'uksouth'.
 
 .PARAMETER TenantId
-    The tenant to sign in to. Default: the tenant of the sign-in.
+    The tenant ID or domain name of the tenant to sign in to. Without the parameter,
+    the script asks for the tenant before a new sign-in to Azure. Press Enter at the
+    question to sign in to every tenant of the account.
 
 .PARAMETER SubscriptionName
     The name of the Azure subscription to use. With this parameter, the script
@@ -56,7 +58,8 @@
     The script does not check the PowerShell version.
 
 .PARAMETER SkipModuleInstall
-    The script does not check the PowerShell modules.
+    The script installs no PowerShell module. The script still checks that each
+    required module is installed, and stops when a module is missing.
 
 .PARAMETER SkipGuestInvitation
     The script invites no Neologik guest user. Use this parameter when you create
@@ -219,7 +222,7 @@ $WarningPreference = 'Continue'
 
 # The version of the onboarding kit. The script records the version on the resource group, in the tag NeologikOnboardingKit.
 # The configuration file records the same version, in the field KitVersion.
-$script:KitVersion = 'v5.2.1'
+$script:KitVersion = 'v5.2.2'
 
 # The version of the onboarding script is the version of the onboarding kit, so the two versions never differ.
 # The script prints the version when a run starts. The configuration file records the version in the field ScriptVersion.
@@ -301,7 +304,12 @@ if (Test-Path $script:GuestUsersFile) {
     $script:NeologikGuestUsers = @()
 }
 
-# The PowerShell modules that the script requires
+# The version of Microsoft Graph PowerShell that the script installs. Every file of this
+# version carries a valid signature of Microsoft Corporation.
+$script:GraphModuleVersion = '2.40.0'
+
+# The PowerShell modules that the script requires. InstallVersion is the exact version
+# that the script installs when the module is missing.
 $script:RequiredModules = @(
     # Az.Accounts 5.2.0 is the first version in which Connect-AzAccount accepts -ClaimsChallenge.
     # The sign-in needs -ClaimsChallenge to meet the multi-factor authentication requirement of Azure.
@@ -311,7 +319,7 @@ $script:RequiredModules = @(
     @{ Name = 'Az.KeyVault'; MinVersion = '5.0.0' },
     @{ Name = 'Az.Storage'; MinVersion = '6.0.0' },
     @{ Name = 'Az.ManagedServiceIdentity'; MinVersion = '1.0.0' },
-    @{ Name = 'Microsoft.Graph'; MinVersion = '2.0.0' }
+    @{ Name = 'Microsoft.Graph'; MinVersion = '2.0.0'; InstallVersion = $script:GraphModuleVersion }
 )
 
 # The file types that the signature check of a module reads. Microsoft Corporation publishes each
@@ -938,7 +946,7 @@ function Assert-NeologikModuleSignature {
     $queue = [System.Collections.Generic.Queue[object]]::new()
 
     foreach ($module in $Modules) {
-        $found = Find-NeologikInstalledModule -Name $module.Name -MinimumVersion $module.MinVersion
+        $found = Find-NeologikInstalledModule -Name $module.Name -MinimumVersion $module.MinVersion -RequiredVersion $module.InstallVersion
         if ($found) {
             $installed += $found
             $queue.Enqueue($found)
@@ -1145,8 +1153,16 @@ function Install-RequiredModules {
 
     foreach ($module in $Modules) {
         try {
-            Write-Log "Installing the module $($module.Name)..." -Level Info
-            Install-Module -Name $module.Name -MinimumVersion $module.MinVersion -Scope CurrentUser -Force -AllowClobber
+            $installParams = @{ Name = $module.Name; Scope = 'CurrentUser'; Force = $true; AllowClobber = $true }
+            if ($module.InstallVersion) {
+                Write-Log "Installing the module $($module.Name), version $($module.InstallVersion)..." -Level Info
+                $installParams['RequiredVersion'] = $module.InstallVersion
+            }
+            else {
+                Write-Log "Installing the module $($module.Name)..." -Level Info
+                $installParams['MinimumVersion'] = $module.MinVersion
+            }
+            Install-Module @installParams
             Write-Log "Module $($module.Name) installed" -Level Success
         }
         catch {
@@ -1159,9 +1175,85 @@ function Install-RequiredModules {
     Assert-NeologikModuleSignature -Modules $Modules
 }
 
+function Initialize-RequiredModules {
+    <#
+    .SYNOPSIS
+        Checks the required modules, and installs each missing module after the
+        administrator agrees. With -SkipInstall, installs nothing and stops when a
+        module is missing.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $false)]
+        [switch]$SkipInstall
+    )
+
+    $missingModules = @(Test-RequiredModules)
+    if ($missingModules.Count -eq 0) { return }
+
+    if ($SkipInstall) {
+        $missingNames = ($missingModules | ForEach-Object { $_.Name }) -join ', '
+        throw "These PowerShell modules are missing: $missingNames. With -SkipModuleInstall the script installs no module. Run the script again without -SkipModuleInstall, and the script installs the missing modules."
+    }
+
+    Write-Log "The script must install these modules:" -Level Warning
+    $missingModules | ForEach-Object {
+        if ($_.InstallVersion) { Write-Log "  - $($_.Name), version $($_.InstallVersion)" -Level Info }
+        else { Write-Log "  - $($_.Name) >= $($_.MinVersion)" -Level Info }
+    }
+
+    Write-Host ""
+    Write-Host "Install the missing modules now? (Y/N): " -NoNewline -ForegroundColor Cyan
+    $install = Read-Host
+    if ($install -eq 'Y' -or $install -eq 'y' -or [string]::IsNullOrWhiteSpace($install)) {
+        Install-RequiredModules -Modules $missingModules
+    }
+    else {
+        throw "Required modules are missing. Install the modules and run this script again."
+    }
+}
+
 #endregion
 
 #region Azure Authentication
+
+function Test-SignInTenantValue {
+    <#
+    .SYNOPSIS
+        Returns $true when the value is a tenant ID or a domain name.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string]$Value
+    )
+
+    $tenantGuid = [guid]::Empty
+    if ([guid]::TryParse($Value, [ref]$tenantGuid)) { return $true }
+    return $Value -match '^(?=.{4,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$'
+}
+
+function Read-SignInTenant {
+    <#
+    .SYNOPSIS
+        Asks for the tenant that holds the Azure subscription. Returns the tenant ID or
+        the domain name that the administrator types. Returns an empty string when the
+        administrator presses Enter: the sign-in then covers every tenant of the account.
+    #>
+    [CmdletBinding()]
+    param()
+
+    while ($true) {
+        Write-Host ""
+        Write-Host "Enter the tenant ID or the domain name of the tenant that holds the Azure subscription, for example contoso.onmicrosoft.com." -ForegroundColor Cyan
+        Write-Host "The sign-in then covers that tenant only. Press Enter to sign in to every tenant of your account: " -NoNewline -ForegroundColor Cyan
+        $answer = ([string](Read-Host)).Trim()
+        if (-not $answer) { return '' }
+        if (Test-SignInTenantValue -Value $answer) { return $answer }
+        Write-Host "The value is not a tenant ID or a domain name. Enter a value such as 00000000-0000-0000-0000-000000000000 or contoso.onmicrosoft.com." -ForegroundColor Yellow
+    }
+}
 
 function Invoke-AzConnect {
     <#
@@ -1277,6 +1369,18 @@ function Connect-AzureEnvironment {
                 Write-Log "The administrator asked to sign in again" -Level Info
             }
             
+            # The administrator names the tenant that holds the subscription, so that the
+            # sign-in covers that tenant only. An empty answer signs in to every tenant of the account.
+            if (-not $TenantId -and -not $script:NonInteractiveMode) {
+                $TenantId = Read-SignInTenant
+            }
+            if ($TenantId) {
+                Write-Log "The sign-in covers the tenant $TenantId only" -Level Info
+            }
+            else {
+                Write-Log "The sign-in covers every tenant of the account" -Level Info
+            }
+
             # Sign in to Azure in the browser. Use a device code when the browser sign-in fails
             Write-Log "Signing in to Azure..." -Level Info
             $azContext = Invoke-AzConnect -TenantId $TenantId
@@ -5373,24 +5477,9 @@ function Start-NeologikOnboarding {
             }
         }
 
-        # Step 2: Check the modules and install each module that is missing
-        if (-not $SkipModuleInstall) {
-            $missingModules = Test-RequiredModules
-            if ($missingModules.Count -gt 0) {
-                Write-Log "The script must install these modules:" -Level Warning
-                $missingModules | ForEach-Object { Write-Log "  - $($_.Name) >= $($_.MinVersion)" -Level Info }
-                
-                Write-Host ""
-                Write-Host "Install the missing modules now? (Y/N): " -NoNewline -ForegroundColor Cyan
-                $install = Read-Host
-                if ($install -eq 'Y' -or $install -eq 'y' -or [string]::IsNullOrWhiteSpace($install)) {
-                    Install-RequiredModules -Modules $missingModules
-                }
-                else {
-                    throw "Required modules are missing. Install the modules and run this script again."
-                }
-            }
-        }
+        # Step 2: Check the modules and install each module that is missing.
+        # With -SkipModuleInstall the script installs nothing and stops when a module is missing.
+        Initialize-RequiredModules -SkipInstall:$SkipModuleInstall
 
         # Step 3: Ask whether to sign in again
         $currentContext = Get-AzContext -ErrorAction SilentlyContinue

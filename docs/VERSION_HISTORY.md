@@ -13,6 +13,7 @@ This document lists the versions of the Neologik onboarding kit. For each versio
 ## Contents
 
 1. [Scripts in this version](#scripts-in-this-version)
+2. [Version 5.2.2](#version-522)
 2. [Version 5.2.1](#version-521)
 2. [Version 5.2.0](#version-520)
 2. [Version 5.1.14](#version-5114)
@@ -60,12 +61,28 @@ The table shows the version that each script reports.
 
 | Script | Version of the script | Purpose |
 |---|---|---|
-| `Install-NeologikEnvironment.ps1` | v5.2.1 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
-| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.1 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
+| `Install-NeologikEnvironment.ps1` | v5.2.2 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
+| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.2 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
 | `Export-NeologikCertificate.ps1` | 1.1 | Builds the PFX file for the TLS certificate of the environment, on the workstation |
 | `Register-NeologikResourceProviders.ps1` | 1.0 | Confirms the Azure resource provider registrations on the subscription |
-| `Upgrade-TeamsAppInstallations.ps1` | v0.2.3 | Upgrades the Neologik Teams app that each user has installed to the latest version in the Teams app catalogue |
-| `Remove-NeologikDirectoryObjects.ps1` | 1.1 | Deletes the directory objects of one environment, after the administrator confirms the list |
+| `Upgrade-TeamsAppInstallations.ps1` | v0.2.4 | Upgrades the Neologik Teams app that each user has installed to the latest version in the Teams app catalogue |
+| `Remove-NeologikDirectoryObjects.ps1` | 1.2 | Deletes the directory objects of one environment, after the administrator confirms the list |
+
+## Version 5.2.2
+
+**Date**: 2026-11-17
+
+This version is on the line of Neologik Platform v5.2. Each script installs a fixed version of the Microsoft Graph modules, the onboarding script checks the modules with `-SkipModuleInstall`, and the onboarding script asks for the tenant of the Azure sign-in.
+
+| Item | Change |
+|---|---|
+| `Install-NeologikEnvironment.ps1`, `Grant-NeologikAgentAccess.ps1`, `Upgrade-TeamsAppInstallations.ps1` and `Remove-NeologikDirectoryObjects.ps1` | When a Microsoft Graph module is missing, each script installs version 2.40.0 of the module exactly. Every file of version 2.40.0 carries a valid signature of Microsoft Corporation. The signature check reads version 2.40.0. Before this version, each script installed the newest version. Versions 2.41.0, 2.41.1 and 2.41.2 hold the file `Microsoft.Graph.Authentication.Loader.dll` with no signature, so the signature check removed the modules and stopped the run |
+| `Install-NeologikEnvironment.ps1` | With `-SkipModuleInstall`, the onboarding script still checks each required module and installs nothing. When a module is missing, the onboarding script stops before the sign-in and names each missing module. Before this version, the onboarding script skipped the check, and a missing module stopped the run at the first Az command with the message `The term 'Get-AzContext' is not recognized` |
+| `Install-NeologikEnvironment.ps1` | Before a new sign-in to Azure, the onboarding script asks for the tenant ID or the domain name of the tenant that holds the Azure subscription. The sign-in then covers that tenant only. Press Enter to sign in to every tenant of your account, as before this version. `-TenantId` names the tenant, and the onboarding script then asks nothing. An unattended run asks nothing |
+| `Upgrade-TeamsAppInstallations.ps1` | The version of the script is v0.2.4 |
+| `Remove-NeologikDirectoryObjects.ps1` | The version of the script is 1.2 |
+| `docs/TECHNICAL-REFERENCE.md`, `docs/QUICK-REFERENCE.md`, `docs/GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md`, `docs/TEAMS-APP-UPGRADE-GUIDE.md` and `docs/UNINSTALL-GUIDE.md` | Each document names the version of the Microsoft Graph modules that the script installs. The quick reference describes the question about the tenant |
+| `Install-NeologikEnvironment.ps1` and `Grant-NeologikAgentAccess.ps1` | The version of the onboarding kit is v5.2.2 |
 
 ## Version 5.2.1
 

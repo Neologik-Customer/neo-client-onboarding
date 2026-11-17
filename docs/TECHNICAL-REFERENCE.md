@@ -69,7 +69,9 @@ The onboarding kit has a version, which follows the version of the Neologik Plat
 | `Az.KeyVault` | 5.0.0 |
 | `Az.Storage` | 6.0.0 |
 | `Az.ManagedServiceIdentity` | 1.0.0 |
-| `Microsoft.Graph` | 2.0.0 |
+| `Microsoft.Graph` | 2.0.0. When the module is missing, the onboarding script installs version 2.40.0 exactly. Every file of version 2.40.0 carries a valid signature of Microsoft Corporation |
+
+The onboarding script installs each missing module after you agree. With `-SkipModuleInstall`, the onboarding script installs no module. The onboarding script then stops before the sign-in when a module is missing, and names each missing module.
 
 ### Signature checks
 
