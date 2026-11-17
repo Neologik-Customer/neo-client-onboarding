@@ -63,4 +63,3 @@ Microsoft.Quota
 
 # Preview features
 Microsoft.Compute/EncryptionAtHost
-Microsoft.ContainerService/AzureLinuxCVMPreview

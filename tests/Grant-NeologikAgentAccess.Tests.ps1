@@ -746,7 +746,8 @@ Context 'Modules and sign-in' {
         $code = Invoke-Run @{ AgentGrantsFile = (New-GrantsFile -Grants @()) }
         $code | Should -Be 1
         ($script:Console -join "`n") | Should -Match 'ACTION REQUIRED'
-        ($script:Console -join "`n") | Should -Match 'Install-Module Microsoft.Graph.Authentication, Microsoft.Graph.Applications -Scope CurrentUser -Force'
+        ($script:Console -join "`n") | Should -Match 'Install-Module Microsoft\.Graph -RequiredVersion 2\.40\.0 -Scope CurrentUser -Force'
+        Should -Invoke Install-NeologikModule -ParameterFilter { $RequiredVersion -eq [version]'2.40.0' }
         Should -Invoke Connect-MgGraph -Times 0
     }
 

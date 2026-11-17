@@ -50,7 +50,7 @@
     # Shows what a run would upgrade and upgrades nothing.
 
 .NOTES
-    Version: v0.2.3
+    Version: v0.2.4
     Requires: PowerShell 7.4 or later
     Requires: the Microsoft Graph PowerShell modules. The script installs the modules
     for the current user when the modules are missing
@@ -82,7 +82,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $InformationPreference = 'Continue'
 
-$script:Version = 'v0.2.3'
+$script:Version = 'v0.2.4'
+# The version of Microsoft Graph PowerShell that the script installs when a module is
+# missing. Every file of this version carries a valid signature of Microsoft Corporation.
+$script:GraphModuleVersion = '2.40.0'
 $script:FileTimestamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $script:LogFile = Join-Path $PSScriptRoot "TeamsAppUpgrade_$($script:FileTimestamp).log"
 $script:ReportFile = Join-Path $PSScriptRoot "TeamsAppUpgrade_$($script:FileTimestamp).csv"
@@ -146,12 +149,12 @@ function Install-GraphModule {
             Set-PSRepository -Name 'PSGallery' -InstallationPolicy Trusted
         }
         foreach ($module in $missing) {
-            Write-Log "Installing $module for the current user..." -Level Info
-            Install-Module -Name $module -Scope CurrentUser -Force -AllowClobber
+            Write-Log "Installing $module, version $($script:GraphModuleVersion), for the current user..." -Level Info
+            Install-Module -Name $module -RequiredVersion $script:GraphModuleVersion -Scope CurrentUser -Force -AllowClobber
         }
 
         # Check the signature of each file that the download brought, before the script imports any module.
-        Assert-NeologikModuleSignature -Modules @($missing | ForEach-Object { @{ Name = $_; MinVersion = '' } })
+        Assert-NeologikModuleSignature -Modules @($missing | ForEach-Object { @{ Name = $_; MinVersion = ''; InstallVersion = $script:GraphModuleVersion } })
     }
 
     foreach ($module in $required) {
@@ -379,7 +382,7 @@ function Assert-NeologikModuleSignature {
     $queue = [System.Collections.Generic.Queue[object]]::new()
 
     foreach ($module in $Modules) {
-        $found = Find-NeologikInstalledModule -Name $module.Name -MinimumVersion $module.MinVersion
+        $found = Find-NeologikInstalledModule -Name $module.Name -MinimumVersion $module.MinVersion -RequiredVersion $module.InstallVersion
         if ($found) {
             $installed += $found
             $queue.Enqueue($found)

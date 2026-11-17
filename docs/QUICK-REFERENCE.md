@@ -61,6 +61,7 @@ The onboarding script makes two sign-ins. Both sign-ins use the account of the a
 | Subject | Detail |
 |---|---|
 | Method | Az PowerShell, with the command `Connect-AzAccount`. The sign-in opens a browser |
+| Tenant | Before a new sign-in, the onboarding script asks for the tenant ID or the domain name of the tenant that holds the Azure subscription. The sign-in then covers that tenant only. Press Enter to sign in to every tenant of your account. `-TenantId` names the tenant, and the onboarding script then asks nothing |
 | Multi-factor authentication | The sign-in requests the multi-factor authentication claim, because Azure requires the claim for each write |
 | Alternative method | A device code, when the browser sign-in fails |
 | Existing session | When the workstation already holds an Azure session, the onboarding script asks whether to use the session |
@@ -142,9 +143,10 @@ The step numbers match the comments in the onboarding script. The first five row
 | 12c. Agent identity blueprint | Creates the agent identity blueprint and the service principal of the agent identity blueprint. Creates the owners, the Microsoft Graph application permission of the principal and three federated credentials |
 | 14. Storage account | Creates the storage account and three containers. Turns off public blob access and shared key access. Assigns one storage role to the Admin User Group |
 | 15. Managed identities | Creates the script runner managed identity, the SQL managed identity, the agent registration identity and the system task managed identity, and assigns the roles of each. Grants the agent registration identity one Microsoft Graph application permission |
-| 15b. Resource providers, second part | Submits the registrations of the other resource providers and the preview features that the Neologik Platform requires. Confirms each registration |
-| 15c. Version of the onboarding kit | Records this version of the onboarding kit in the tag `NeologikOnboardingKit`. A resource group that an earlier version prepared keeps the earlier version until this step |
-| 16. Export | Writes the configuration file. Uploads the configuration file and the log to the storage account. Deletes the checkpoint |
+| 15b. First upload | Writes the configuration file. Uploads the configuration file and the log to the storage account, so that Neologik can start work while Azure registers the resource providers. The configuration file lists the resource providers of step 15c under `ResourceProvidersPending` |
+| 15c. Resource providers, second part | Submits the registrations of the other resource providers and the preview feature that the Neologik Platform requires. Confirms each registration |
+| 15d. Version of the onboarding kit | Records this version of the onboarding kit in the tag `NeologikOnboardingKit`. A resource group that an earlier version prepared keeps the earlier version until this step |
+| 16. Export | Writes the configuration file again with the result of the registrations. Uploads the configuration file and the full log to the storage account again. Deletes the checkpoint |
 
 ## Directory writes
 
@@ -204,7 +206,7 @@ The onboarding script writes a description on each security group and on each fe
 
 | Object | Command | Scope | Roles or properties |
 |---|---|---|---|
-| Resource providers and preview features | `Register-AzResourceProvider`, `Register-AzProviderFeature` | Subscription | The list in `resource-providers.txt`: 34 resource providers and 2 preview features |
+| Resource providers and preview features | `Register-AzResourceProvider`, `Register-AzProviderFeature` | Subscription | The list in `resource-providers.txt`: 34 resource providers and 1 preview feature |
 | Resource group | `New-AzResourceGroup`, `Update-AzTag` | Subscription | The name `rg-<solution name>`, in the Azure region that you chose, with tags. The tag `NeologikOnboardingKit` records the version of the onboarding kit. The onboarding script adds the tag and keeps your existing tags |
 | Roles of the Admin User Group | `New-AzRoleAssignment` | Resource group | The thirteen roles in the table below. No role on the subscription |
 | Roles of the deployment identity | `New-AzRoleAssignment` | Subscription | `Reader`, `Cost Management Contributor`, and `Role Based Access Control Administrator` with a condition that limits the roles the deployment identity may assign to `Reader` and `Cost Management Reader`, for service principals only |

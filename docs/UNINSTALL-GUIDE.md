@@ -187,7 +187,7 @@ The managed identities of the environment went with the resource group in step 5
 4. Read the list that the script prints. Type `DELETE` to go ahead.
 5. Run the command again. When the script prints `Nothing is left to remove`, the step is complete. Microsoft Entra can take a few minutes to catch up, so a second run soon after the first may list an object that has already gone.
 
-When the module `Microsoft.Graph.Authentication` is missing, the script installs the module for your user account. Before the script loads the module, the script checks the Authenticode signature of each file of the module. When a file fails the check, the script removes the module and stops with exit code 1.
+When the module `Microsoft.Graph.Authentication` is missing, the script installs version 2.40.0 of the module for your user account. Before the script loads the module, the script checks the Authenticode signature of each file of the module. When a file fails the check, the script removes the module and stops with exit code 1.
 
 ### Delete the guest accounts
 
