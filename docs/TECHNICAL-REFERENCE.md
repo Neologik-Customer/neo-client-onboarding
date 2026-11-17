@@ -71,8 +71,6 @@ The onboarding kit has a version, which follows the version of the Neologik Plat
 | `Az.ManagedServiceIdentity` | 1.0.0 |
 | `Microsoft.Graph` | 2.0.0. When the module is missing, the onboarding script installs version 2.40.0 exactly. Every file of version 2.40.0 carries a valid signature of Microsoft Corporation |
 
-The onboarding script installs each missing module after you agree. With `-SkipModuleInstall`, the onboarding script installs no module. The onboarding script then stops before the sign-in when a module is missing, and names each missing module.
-
 ### Signature checks
 
 The onboarding script checks the Authenticode signature of each file that the onboarding script downloads. The check runs before the onboarding script runs or imports the file.
@@ -86,7 +84,7 @@ When a module fails the check, the onboarding script imports no module and remov
 
 `Grant-NeologikAgentAccess.ps1`, `Remove-NeologikDirectoryObjects.ps1` and `Upgrade-TeamsAppInstallations.ps1` apply the same checks to the modules that each script installs.
 
-With `-SkipModuleInstall`, the onboarding script installs no module and checks no module.
+With `-SkipModuleInstall`, the onboarding script installs no module and checks no signature. The onboarding script still checks that each module is installed. When a module is missing, the onboarding script stops before the sign-in and names each missing module.
 
 ## Parameters
 
@@ -97,7 +95,7 @@ You can run the onboarding script with no parameter. When you give no value for 
 | `-OrganizationCode` | String | The onboarding script asks | The organisation code of three characters |
 | `-EnvironmentType` | String | `dev` | The environment type: `dev` or `prd` |
 | `-AzureRegion` | String | `uksouth` | The Azure region for the resources |
-| `-TenantId` | String | The tenant of the sign-in | The tenant to sign in to |
+| `-TenantId` | String | The onboarding script asks. Press Enter to sign in to every tenant of the account | The tenant ID or the domain name of the tenant to sign in to. The sign-in covers that tenant only |
 | `-SubscriptionName` | String | The subscription of the sign-in | The name of the subscription to use. The onboarding script selects the subscription after the sign-in. The onboarding script stops when the account cannot see the subscription. A resumed run uses the subscription from the checkpoint |
 | `-KeyVaultName` | String | `kv<short name>` | A name of your choice for the Key Vault |
 | `-ExistingServicePrincipalObjectId` | String | None | The object ID of the enterprise application of a deployment service principal that you created. The onboarding script assigns the Azure roles and the Microsoft Graph application permissions to that deployment service principal. The onboarding script creates no deployment service principal |
@@ -105,7 +103,7 @@ You can run the onboarding script with no parameter. When you give no value for 
 | `-AnswerFile` | String | `inputs.json` in the folder of the onboarding script | The path of the answer file |
 | `-SkipGuestInvitation` | Switch | Off | The onboarding script invites no guest. The onboarding script still creates the security groups, with the signed-in user as a member |
 | `-SkipPowerShellUpdate` | Switch | Off | The onboarding script does not check the PowerShell version |
-| `-SkipModuleInstall` | Switch | Off | The onboarding script does not check the PowerShell modules |
+| `-SkipModuleInstall` | Switch | Off | The onboarding script installs no PowerShell module. The onboarding script stops when a module is missing |
 | `-NonInteractive` | Switch | Off | The onboarding script runs without questions. See [Unattended runs](#unattended-runs) |
 | `-AcceptTerms` | Switch | Off | Accepts the Terms of Use and the Privacy Policy. Required with `-NonInteractive` |
 | `-FreshRun` | Switch | Off | The onboarding script deletes the checkpoint of an earlier run without a question |
@@ -500,7 +498,7 @@ A Neologik engineer then imports the certificate into Neologik's central Key Vau
 | Symptom | Cause | Action |
 |---|---|---|
 | "The script requires PowerShell 7.4 or later." | The PowerShell version is older than 7.4, or you opened Windows PowerShell | Install PowerShell 7 from https://aka.ms/powershell and open PowerShell 7 |
-| The onboarding script cannot install the modules | The workstation cannot reach the PowerShell Gallery, or a policy prevents the installation | Install each module listed under [PowerShell modules](#powershell-modules) with `Install-Module <name> -Scope CurrentUser`. Then run the onboarding script with `-SkipModuleInstall` |
+| The onboarding script cannot install the modules | The workstation cannot reach the PowerShell Gallery, or a policy prevents the installation | Install each module listed under [PowerShell modules](#powershell-modules) with `Install-Module <name> -Scope CurrentUser`. Install `Microsoft.Graph` with `Install-Module Microsoft.Graph -RequiredVersion 2.40.0 -Scope CurrentUser`. Then run the onboarding script with `-SkipModuleInstall` |
 | The onboarding script reports that a PowerShell module failed the signature check | A file of a downloaded module has no valid signature, or a script file has the signature of another publisher | Run the onboarding script again later. When the check fails again, email the log to support@neologik.ai |
 | The onboarding script reports that the PowerShell installer failed the signature check | The downloaded installer has no valid signature of Microsoft Corporation | Install PowerShell 7 from https://aka.ms/powershell and open PowerShell 7 |
 | The sign-in fails | The account or the tenant is wrong, or the workstation holds an old session | Run the onboarding script again. Type `Y` at the question `Sign in to Azure again? (default: N)` |
