@@ -108,7 +108,7 @@ A permission scope works only while the administrator is signed in. With a permi
 
 ### The check of the roles
 
-Before the onboarding script creates anything, the onboarding script checks two roles of the account: Owner on the subscription and Global Administrator in the tenant. The onboarding script stops when either role is missing.
+Before the onboarding script creates anything, the onboarding script checks two roles of the account: Owner on the subscription and Global Administrator in the tenant. The onboarding script stops when either role is missing. The onboarding script also stops when the Owner role has a condition, because the Owner role must allow the assignment of all roles.
 
 Sometimes the onboarding script cannot make the check for Global Administrator. An interactive run then reports the fact and asks whether to continue. An unattended run stops.
 
