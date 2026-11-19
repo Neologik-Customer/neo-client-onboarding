@@ -244,7 +244,7 @@ The times in the table are the default windows. Neologik Support can change a wi
 |---|---|---|
 | The host name does not resolve | The DNS record has not reached your resolver, or the DNS record is in the wrong zone | Check the DNS record with your DNS provider. Wait for the TTL to pass. On Windows, the command `ipconfig /flushdns` clears the local cache |
 | A DNS lookup of the host name returns another target | The value of the DNS record is wrong | Correct the DNS record |
-| The browser reports a certificate error | The TLS certificate is for another host name, or the certificate chain is incomplete | Check the TLS certificate against [PFX-CERT-GUIDE.md](PFX-CERT-GUIDE.md) and tell Neologik |
+| The browser reports a certificate error | The TLS certificate is for another host name, or the certificate chain is incomplete | Tell Neologik. When you provided your own certificate, also check it against [PFX-CERT-GUIDE.md](PFX-CERT-GUIDE.md) |
 | A user sees the message "Need admin approval" | No Global Administrator has given administrator consent for the sign-in application | Open the consent link for the sign-in application, as described in step 2 |
 | A consent link reports an error | A Global Administrator opened the consent link before the host name resolved, or signed in to the wrong tenant | Complete step 1. Check the tenant that you signed in to. Open the consent link again |
 | The agent refuses a user | The user is not a member of the security group of the agent | Add the user to the security group, as described in step 4 |

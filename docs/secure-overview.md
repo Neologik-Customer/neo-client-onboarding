@@ -82,4 +82,4 @@ The onboarding script creates two client secrets. Each client secret is valid fo
 
 The onboarding script never prints a client secret. The onboarding script never writes a client secret to the log or to a file.
 
-The TLS certificate is separate from the client secrets. An administrator imports the certificate into your Key Vault. Neologik then copies the certificate, private key included, into Neologik's central Key Vault. Each deployment of the ingress reads the certificate from Neologik's central Key Vault.
+The TLS certificate is separate from the client secrets. Neologik provides and renews the certificate by default, and your Key Vault holds nothing for the certificate. Only when your organisation's policy requires your own certificate does an administrator import the certificate into your Key Vault. Neologik then copies the certificate, private key included, into Neologik's central Key Vault. Each deployment of the ingress reads the certificate from Neologik's central Key Vault.

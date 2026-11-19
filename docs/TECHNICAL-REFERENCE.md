@@ -461,12 +461,12 @@ Neither file contains a secret. Both files contain sign-in names and email addre
 
 ## The TLS certificate
 
-The environment's TLS certificate comes from one of two sources, chosen at onboarding.
+Neologik provides the environment's TLS certificate. Your own certificate is used only when your organisation's policy requires it, agreed with Neologik before onboarding.
 
 | Source | What happens |
 |---|---|
-| A Neologik-managed certificate | Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, proves control of the host name over HTTP at the path `/.well-known/acme-challenge/` of the environment, installs the certificate once the DNS record for the host name points at the environment, and renews the certificate every 60 days. Neologik's central Key Vault holds the certificate and the private key. Where your DNS zone publishes CAA records, a record that allows `sectigo.com` is needed; a zone without CAA records needs no change |
-| Your own certificate | You provide the certificate by one of the two methods below. [PFX-CERT-GUIDE.md](PFX-CERT-GUIDE.md) explains how to prepare the PFX file |
+| A Neologik-managed certificate, the default | Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, proves control of the host name over HTTP at the path `/.well-known/acme-challenge/` of the environment, installs the certificate once the DNS record for the host name points at the environment, and renews the certificate every 60 days. Neologik's central Key Vault holds the certificate and the private key. Where your DNS zone publishes CAA records, a record that allows `sectigo.com` is needed; a zone without CAA records needs no change |
+| Your own certificate, only when your organisation's policy requires it | You provide the certificate by one of the two methods below. [PFX-CERT-GUIDE.md](PFX-CERT-GUIDE.md) explains how to prepare the PFX file |
 
 Your own certificate must contain the server certificate, the intermediate certificates and the private key.
 
