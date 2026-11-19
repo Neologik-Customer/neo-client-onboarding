@@ -288,7 +288,7 @@ $script:Summary = @()
 $script:State = @{}
 # The version of the onboarding kit that ships the script. The header, the log file
 # and the summary file name the version.
-$script:KitVersion = 'v5.2.3'
+$script:KitVersion = 'v5.2.4'
 # The log file of the run. The script writes every message to the log file from the
 # first line. The reason a run ended before its steps, for the summary file.
 $script:LogFile = $null
@@ -2226,7 +2226,10 @@ function Grant-NeologikMailboxAccess {
         }
         $baseScopeName = "Scope-$DisplayName"
         # The one recipient filter that the script creates and reuses: exactly the mailbox.
-        $scopeFilter = "PrimarySmtpAddress -eq '$Mailbox'"
+        # An apostrophe in the address is doubled, so the filter reads the whole address as
+        # one value and nothing in the address can change what the filter matches.
+        # Example: o'brien@contoso.com gives PrimarySmtpAddress -eq 'o''brien@contoso.com'.
+        $scopeFilter = "PrimarySmtpAddress -eq '$($Mailbox -replace "'", "''")'"
         $allScopes = @(Get-ManagementScope -ErrorAction Stop)
         $scope = Select-NeologikMailboxScope -Scopes $allScopes -Filter $scopeFilter -PreferredName $baseScopeName
         if ($scope) {
