@@ -1365,6 +1365,18 @@ Context 'The mailbox grants file (step 2), when <Reading>' -ForEach @(
         $script:Writes | Should -HaveCount 0
     }
 
+    It 'doubles an apostrophe of the mailbox address in the recipient filter, and reuses that scope' {
+        $file = New-MailboxFile -Entries @(@{ IdentityAppId = $script:Ids.MailboxAppId; IdentityObjectId = $script:Ids.MailboxObjectId; Mailbox = "o'brien@contoso.com"; DisplayName = 'neo-support' })
+        $code = Invoke-Run @{ MailboxGrantsFile = $file }
+        $code | Should -Be 0
+        Should -Invoke New-ManagementScope -Times 1 -ParameterFilter { $RecipientRestrictionFilter -eq "PrimarySmtpAddress -eq 'o''brien@contoso.com'" }
+        # Second run finds the scope by the same filter and writes nothing.
+        $script:Writes = @()
+        $code = Invoke-Run @{ MailboxGrantsFile = $file }
+        $code | Should -Be 0
+        $script:Writes | Should -HaveCount 0
+    }
+
     It 'reuses an existing scope with the same recipient filter under another name' {
         $script:Tenant.Exchange.Scopes += @{ Name = 'Scope-email-monitor'; RecipientFilter = "PrimarySmtpAddress -eq 'support@contoso.com'" }
         $code = Invoke-Run @{ MailboxGrantsFile = (New-MailboxFile) }
