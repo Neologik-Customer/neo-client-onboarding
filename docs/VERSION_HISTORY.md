@@ -13,6 +13,7 @@ This document lists the versions of the Neologik onboarding kit. For each versio
 ## Contents
 
 1. [Scripts in this version](#scripts-in-this-version)
+2. [Version 5.2.4](#version-524)
 2. [Version 5.2.3](#version-523)
 2. [Version 5.2.2](#version-522)
 2. [Version 5.2.1](#version-521)
@@ -62,12 +63,23 @@ The table shows the version that each script reports.
 
 | Script | Version of the script | Purpose |
 |---|---|---|
-| `Install-NeologikEnvironment.ps1` | v5.2.3 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
-| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.3 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
+| `Install-NeologikEnvironment.ps1` | v5.2.4 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
+| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.4 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
 | `Export-NeologikCertificate.ps1` | 1.1 | Builds the PFX file for the TLS certificate of the environment, on the workstation |
 | `Register-NeologikResourceProviders.ps1` | 1.0 | Confirms the Azure resource provider registrations on the subscription |
 | `Upgrade-TeamsAppInstallations.ps1` | v0.2.4 | Upgrades the Neologik Teams app that each user has installed to the latest version in the Teams app catalogue |
 | `Remove-NeologikDirectoryObjects.ps1` | 1.2 | Deletes the directory objects of one environment, after the administrator confirms the list |
+
+## Version 5.2.4
+
+**Date**: 2026-11-19
+
+This version is on the line of Neologik Platform v5.2. The grants script grants the shared mailbox of an email channel whose address contains an apostrophe.
+
+| Item | Change |
+|---|---|
+| `Grant-NeologikAgentAccess.ps1` | The recipient filter of the management scope doubles each apostrophe of the shared mailbox address, so the filter reads the whole address as one value. Example: o'brien@contoso.com gives the filter `PrimarySmtpAddress -eq 'o''brien@contoso.com'`. Before this version, Exchange Online refused the grant of such an address |
+| `Install-NeologikEnvironment.ps1` and `Grant-NeologikAgentAccess.ps1` | The version of the onboarding kit is v5.2.4 |
 
 ## Version 5.2.3
 
