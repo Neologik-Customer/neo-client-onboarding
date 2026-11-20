@@ -12,7 +12,7 @@ This document describes the onboarding script, `Install-NeologikEnvironment.ps1`
 | The objects that the onboarding script creates | [What the onboarding script creates](#what-the-onboarding-script-creates) |
 | The files that the onboarding script writes | [Output files](#output-files) |
 
-[QUICK-REFERENCE.md](QUICK-REFERENCE.md) is the security description of the onboarding script. `QUICK-REFERENCE.md` lists each change that the onboarding script makes and each permission that the onboarding script grants.
+[FULL-REFERENCE.md](FULL-REFERENCE.md) is the security description of the onboarding script. `FULL-REFERENCE.md` lists each change that the onboarding script makes and each permission that the onboarding script grants.
 
 | Item | Value |
 |---|---|

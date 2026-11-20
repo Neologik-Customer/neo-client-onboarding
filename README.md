@@ -9,7 +9,7 @@ This document is the place to start. This document has two readers.
 | Reader | Where to read |
 |---|---|
 | Administrators | [Before you start](#before-you-start) and the sections that follow |
-| Approvers | [QUICK-REFERENCE.md](docs/QUICK-REFERENCE.md) and [secure-overview.md](docs/secure-overview.md) |
+| Approvers | [FULL-REFERENCE.md](docs/FULL-REFERENCE.md) and [secure-overview.md](docs/secure-overview.md) |
 
 ### The access of the deployment identity
 
@@ -26,7 +26,7 @@ Neologik deploys and operates the Neologik Platform through one deployment ident
 
 The onboarding kit includes each script in full. Approvers can read each script before an administrator runs the script.
 
-[QUICK-REFERENCE.md](docs/QUICK-REFERENCE.md) lists each change that the onboarding script makes and each permission that the onboarding script grants.
+[FULL-REFERENCE.md](docs/FULL-REFERENCE.md) lists each change that the onboarding script makes and each permission that the onboarding script grants.
 
 ## Contents
 
@@ -61,7 +61,7 @@ The onboarding kit includes each script in full. Approvers can read each script 
 
 | Script | When an administrator runs the script | What the script does | Guide |
 |---|---|---|---|
-| `Install-NeologikEnvironment.ps1` | Once, before Neologik deploys the environment | Creates the Azure resources, the security groups, the deployment identity, the Platform Sign-in application and the agent identity blueprint | This document, [TECHNICAL-REFERENCE.md](docs/TECHNICAL-REFERENCE.md) and [QUICK-REFERENCE.md](docs/QUICK-REFERENCE.md) |
+| `Install-NeologikEnvironment.ps1` | Once, before Neologik deploys the environment | Creates the Azure resources, the security groups, the deployment identity, the Platform Sign-in application and the agent identity blueprint | This document, [QUICK-REFERENCE.md](docs/QUICK-REFERENCE.md), [TECHNICAL-REFERENCE.md](docs/TECHNICAL-REFERENCE.md) and [FULL-REFERENCE.md](docs/FULL-REFERENCE.md) |
 | `Grant-NeologikAgentAccess.ps1` | When an agent or an App is to work unattended in Microsoft 365, and again whenever either grants file changes | Applies the grants that the agent grants file and the mailbox grants file list: the grants to agent users and the mailbox grants of the email channels | [GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md](docs/GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md) |
 | `Export-NeologikCertificate.ps1` | When you prepare your TLS certificate | Builds a PFX file on the workstation. Contacts no service | [PFX-CERT-GUIDE.md](docs/PFX-CERT-GUIDE.md) |
 | `Register-NeologikResourceProviders.ps1` | When the onboarding script reports that an Azure resource provider is still registering | Confirms the Azure resource provider registrations on the subscription | [TECHNICAL-REFERENCE.md](docs/TECHNICAL-REFERENCE.md#resource-provider-registration) |
@@ -75,9 +75,10 @@ This document is in the root of the onboarding kit. Every other document is in t
 | Document | Purpose |
 |---|---|
 | [README.md](README.md) | This document. The place to start |
+| [QUICK-REFERENCE.md](docs/QUICK-REFERENCE.md) | A simple guide to the onboarding script: who can run it, how to run it and every option |
 | [PRE-ONBOARDING-INFO-GATHERING.md](docs/PRE-ONBOARDING-INFO-GATHERING.md) | The values to collect before an administrator runs the onboarding script |
 | [NETWORK-GUIDE.md](docs/NETWORK-GUIDE.md) | The address ranges and the DNS names of an environment, for the person who plans your networks |
-| [QUICK-REFERENCE.md](docs/QUICK-REFERENCE.md) | For Approvers. Each change that the onboarding script makes and each permission that the onboarding script grants |
+| [FULL-REFERENCE.md](docs/FULL-REFERENCE.md) | For Approvers. Each change that the onboarding script makes and each permission that the onboarding script grants |
 | [secure-overview.md](docs/secure-overview.md) | For Approvers. A summary on one page of the access that the onboarding script grants |
 | [CREATE-SP-GUIDE.md](docs/CREATE-SP-GUIDE.md) | How to create the deployment service principal yourself. The onboarding script otherwise creates the deployment service principal |
 | [PFX-CERT-GUIDE.md](docs/PFX-CERT-GUIDE.md) | How to prepare your own TLS certificate, only when your organisation's policy requires your own certificate. Neologik provides the certificate otherwise |
@@ -231,6 +232,34 @@ You can prepare every answer before the run.
 2. Enter your values in `inputs.json`.
 
 Each value then appears as the default value of the matching question. [TECHNICAL-REFERENCE.md](docs/TECHNICAL-REFERENCE.md#answer-file) describes each field.
+
+### Names the onboarding script uses
+
+The onboarding script builds the name of each object from your answers. Press Enter at each name question to accept the standard name.
+
+| Variable | Meaning | Example |
+|---|---|---|
+| `<org>` | Organisation code, three characters, lower case | `abc` |
+| `<env>` | Environment type, `dev` or `prd` | `dev` |
+| `<region>` | Short form of the Azure region, from the Microsoft Cloud Adoption Framework | `uks` for `uksouth`, `ukw` for `ukwest` |
+| `<index>` | Environment index, `01` to `99` | `01` |
+| `<short name>` | `<org><env><index>` | `abcdev01` |
+| `<solution name>` | `neo-<org><env>-<region>-<index>` | `neo-abcdev-uks-01` |
+
+With organisation code `abc`, a `dev` environment in `uksouth` and index `01`, the onboarding script creates these objects.
+
+| Object | Name |
+|---|---|
+| Resource group | `rg-neo-abcdev-uks-01` |
+| Key Vault | `kvabcdev01` |
+| Storage account | `stneodeployabcdevuks01` |
+| Security groups | `Neologik User Group - abcdev01`<br>`Neologik NCE Contributors - abcdev01`<br>`Neologik NCE Admins - abcdev01`<br>`Neologik Admin User Group - abcdev01` |
+| Deployment identity | `Neologik GitHub Service Connection - abcdev01` |
+| Platform Sign-in application | `Neologik Platform Sign-in - abcdev01` |
+| Agent identity blueprint | `Neologik Agent Blueprint - default - abcdev01` |
+| Managed identities | `neologik-script-runner-service-connection-abcdev01`<br>`neologik-sql-managed-identity-abcdev01`<br>`neologik-directory-managed-identity-abcdev01`<br>`neologik-system-task-managed-identity-abcdev01` |
+
+[FULL-REFERENCE.md](docs/FULL-REFERENCE.md) lists the roles and permissions of each object.
 
 ## After the onboarding script completes
 

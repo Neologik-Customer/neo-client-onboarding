@@ -24,7 +24,7 @@
     8. The script writes a configuration file and a log.
 
     README.md describes how to run the script.
-    docs\QUICK-REFERENCE.md lists each change and each permission.
+    docs\FULL-REFERENCE.md lists each change and each permission.
 
 .PARAMETER OrganizationCode
     The organisation code of three characters, for example 'abc'. Without this
@@ -222,7 +222,7 @@ $WarningPreference = 'Continue'
 
 # The version of the onboarding kit. The script records the version on the resource group, in the tag NeologikOnboardingKit.
 # The configuration file records the same version, in the field KitVersion.
-$script:KitVersion = 'v5.2.4'
+$script:KitVersion = 'v5.2.5'
 
 # The version of the onboarding script is the version of the onboarding kit, so the two versions never differ.
 # The script prints the version when a run starts. The configuration file records the version in the field ScriptVersion.

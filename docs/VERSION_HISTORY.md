@@ -13,6 +13,7 @@ This document lists the versions of the Neologik onboarding kit. For each versio
 ## Contents
 
 1. [Scripts in this version](#scripts-in-this-version)
+2. [Version 5.2.5](#version-525)
 2. [Version 5.2.4](#version-524)
 2. [Version 5.2.3](#version-523)
 2. [Version 5.2.2](#version-522)
@@ -63,12 +64,25 @@ The table shows the version that each script reports.
 
 | Script | Version of the script | Purpose |
 |---|---|---|
-| `Install-NeologikEnvironment.ps1` | v5.2.4 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
-| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.4 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
+| `Install-NeologikEnvironment.ps1` | v5.2.5 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
+| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.5 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
 | `Export-NeologikCertificate.ps1` | 1.1 | Builds the PFX file for the TLS certificate of the environment, on the workstation |
 | `Register-NeologikResourceProviders.ps1` | 1.0 | Confirms the Azure resource provider registrations on the subscription |
 | `Upgrade-TeamsAppInstallations.ps1` | v0.2.4 | Upgrades the Neologik Teams app that each user has installed to the latest version in the Teams app catalogue |
 | `Remove-NeologikDirectoryObjects.ps1` | 1.2 | Deletes the directory objects of one environment, after the administrator confirms the list |
+
+## Version 5.2.5
+
+**Date**: 2026-11-20
+
+This version is on the line of Neologik Platform v5.2. The onboarding kit gains a short quick reference for the administrator who runs the onboarding script. The security reference for approvers keeps its content under a new name. No script changes its behaviour.
+
+| Item | Change |
+|---|---|
+| `docs/QUICK-REFERENCE.md` | A new document for the administrator who runs the onboarding script: who can run the script, what to have ready, how to run the script, every option of the script with its default value, examples, and what to do when a run stops |
+| `docs/FULL-REFERENCE.md` | The security reference for approvers, before this version named `docs/QUICK-REFERENCE.md`. The content is unchanged. The references in `README.md`, `docs/CREATE-SP-GUIDE.md`, `docs/TECHNICAL-REFERENCE.md`, `docs/secure-overview.md` and the help of the onboarding script name the new file |
+| `README.md` | A new section, "Names the onboarding script uses", lists the variables behind each name and shows every object that the onboarding script creates for one example environment. The documents table lists the quick reference |
+| `Install-NeologikEnvironment.ps1` and `Grant-NeologikAgentAccess.ps1` | The version of the onboarding kit is v5.2.5 |
 
 ## Version 5.2.4
 

@@ -14,7 +14,7 @@ This guide is for a customer who chooses to create the deployment service princi
 | Azure roles | The onboarding script assigns each Azure role that the deployment service principal needs. You assign no role |
 | Microsoft Graph | The onboarding script grants the two Microsoft Graph application permissions that the deployment service principal needs. You grant no permission |
 
-[QUICK-REFERENCE.md](QUICK-REFERENCE.md#summary-of-permissions-by-scope) lists each role and each permission.
+[FULL-REFERENCE.md](FULL-REFERENCE.md#summary-of-permissions-by-scope) lists each role and each permission.
 
 ## Contents
 

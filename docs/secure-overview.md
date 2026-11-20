@@ -2,7 +2,7 @@
 
 ## Overview
 
-This page summarises the access that the onboarding script, `Install-NeologikEnvironment.ps1`, grants. This page is for approvers who need the security position on one page. [QUICK-REFERENCE.md](QUICK-REFERENCE.md) gives the full description, with each call that the onboarding script makes.
+This page summarises the access that the onboarding script, `Install-NeologikEnvironment.ps1`, grants. This page is for approvers who need the security position on one page. [FULL-REFERENCE.md](FULL-REFERENCE.md) gives the full description, with each call that the onboarding script makes.
 
 A Global Administrator who is also Owner of the subscription runs the onboarding script once. The onboarding script prepares one resource group and the directory objects of one Neologik Platform environment.
 
