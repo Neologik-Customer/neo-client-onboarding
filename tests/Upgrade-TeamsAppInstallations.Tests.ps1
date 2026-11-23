@@ -83,21 +83,23 @@ BeforeEach {
     }
     Mock Install-Module { param($Name, $RequiredVersion) $null = New-UpgradeTestModule -Name $Name -Version $RequiredVersion }
     Mock Import-Module { } -ParameterFilter { "$Name" -like 'Microsoft.Graph.*' }
+    # No Microsoft Graph module is loaded in the window of the run, whatever another test file loaded.
+    Mock Get-Module { } -ParameterFilter { -not $ListAvailable -and "$Name" -like 'Microsoft.Graph.*' }
 }
 
 AfterEach {
     $env:PSModulePath = $global:UpgradeTest.SavedModulePath
 }
 
-It 'parses without errors, holds only standard ASCII and reports version v0.2.4' {
+It 'parses without errors, holds only standard ASCII and reports version v0.2.5' {
     $tokens = $null; $errors = $null
     [void][System.Management.Automation.Language.Parser]::ParseFile($script:SourcePath, [ref]$tokens, [ref]$errors)
     @($errors).Count | Should -Be 0
     $bytes = [System.IO.File]::ReadAllBytes($script:SourcePath)
     @($bytes | Where-Object { $_ -gt 127 }).Count | Should -Be 0
     $text = Get-Content -Raw -LiteralPath $script:SourcePath
-    $text | Should -Match ([regex]::Escape("`$script:Version = 'v0.2.4'"))
-    $text | Should -Match ([regex]::Escape('Version: v0.2.4'))
+    $text | Should -Match ([regex]::Escape("`$script:Version = 'v0.2.5'"))
+    $text | Should -Match ([regex]::Escape('Version: v0.2.5'))
 }
 
 It 'installs the missing modules, checks each file and then signs in' {
@@ -139,6 +141,26 @@ It 'checks no file when the modules are already installed' {
     $global:UpgradeTest.SignInReached | Should -BeTrue
     Should -Invoke Install-Module -Times 0 -Exactly
     Should -Invoke Get-AuthenticodeSignature -Times 0 -Exactly
+}
+
+It 'imports the three modules at the version that they share when Microsoft.Graph.Authentication also has a newer version' {
+    foreach ($module in $script:Modules) { $null = New-UpgradeTestModule -Name $module -Version '2.40.0' }
+    $null = New-UpgradeTestModule -Name 'Microsoft.Graph.Authentication' -Version '2.41.2'
+    $null = Invoke-UpgradeRun
+    $global:UpgradeTest.SignInReached | Should -BeTrue
+    Should -Invoke Install-Module -Times 0 -Exactly
+    Should -Invoke Import-Module -Times 3 -Exactly -ParameterFilter { "$Name" -like 'Microsoft.Graph.*' -and "$RequiredVersion" -eq '2.40.0' }
+}
+
+It 'installs version 2.40.0 of each module that lacks the version when the three modules share no version' {
+    $null = New-UpgradeTestModule -Name 'Microsoft.Graph.Authentication' -Version '2.41.2'
+    $null = New-UpgradeTestModule -Name 'Microsoft.Graph.Users' -Version '2.40.0'
+    $log = Invoke-UpgradeRun
+    $global:UpgradeTest.SignInReached | Should -BeTrue
+    Should -Invoke Install-Module -Times 2 -Exactly -ParameterFilter { "$RequiredVersion" -eq '2.40.0' }
+    Should -Invoke Install-Module -Times 0 -Exactly -ParameterFilter { $Name -eq 'Microsoft.Graph.Users' }
+    Should -Invoke Import-Module -Times 3 -Exactly -ParameterFilter { "$Name" -like 'Microsoft.Graph.*' -and "$RequiredVersion" -eq '2.40.0' }
+    $log | Should -Match 'The Microsoft Graph modules are ready, version 2\.40\.0'
 }
 
 }

@@ -288,7 +288,7 @@ $script:Summary = @()
 $script:State = @{}
 # The version of the onboarding kit that ships the script. The header, the log file
 # and the summary file name the version.
-$script:KitVersion = 'v5.2.5'
+$script:KitVersion = 'v5.2.6'
 # The log file of the run. The script writes every message to the log file from the
 # first line. The reason a run ended before its steps, for the summary file.
 $script:LogFile = $null
@@ -1685,9 +1685,23 @@ function Import-NeologikModuleSet {
             $common = $null
             foreach ($name in $Names) {
                 $versions = @(Get-NeologikAvailableModuleVersion -Name $name | Where-Object { $_ -ge $MinimumVersion })
-                $common = if ($null -eq $common) { $versions } else { @($common | Where-Object { $versions -contains $_ }) }
+                # A direct assignment keeps an empty list. An if statement that returns an empty list assigns $null.
+                if ($null -eq $common) { $common = $versions } else { $common = @($common | Where-Object { $versions -contains $_ }) }
             }
             $target = @($common | Sort-Object -Descending) | Select-Object -First 1
+        }
+        if (-not $target -and $InstallVersion) {
+            # The modules of the set share no version. The function installs the install version of each
+            # module that lacks the version, checks the signatures and imports every module at that version.
+            $lacking = @($Names | Where-Object { @(Get-NeologikAvailableModuleVersion -Name $_) -notcontains $InstallVersion })
+            foreach ($name in $lacking) {
+                Write-Log "The PowerShell modules of the set share no version. The script installs the PowerShell module $name, version $InstallVersion, for your user account" -Level Info
+                Install-NeologikModule -Name $name -MinimumVersion $MinimumVersion -RequiredVersion $InstallVersion
+            }
+            if ($lacking.Count -gt 0) {
+                Assert-NeologikModuleSignature -Modules @($lacking | ForEach-Object { @{ Name = $_; MinVersion = [string]$MinimumVersion; InstallVersion = [string]$InstallVersion } })
+            }
+            $target = $InstallVersion
         }
         foreach ($name in $Names) {
             if ($target) { Import-NeologikModule -Name $name -RequiredVersion $target }

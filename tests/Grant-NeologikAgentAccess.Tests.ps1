@@ -740,6 +740,26 @@ Context 'Modules and sign-in' {
         $script:Imports | Should -Not -Contain 'Microsoft.Graph.Groups 2.38.0'
     }
 
+    It 'installs version 2.40.0 of each Graph module that lacks the version when the modules share no version' {
+        Add-AgentIdentities
+        Mock Get-NeologikAvailableModuleVersion {
+            param($Name)
+            if ($Name -eq 'Microsoft.Graph.Authentication') {
+                if ($script:Installs -contains $Name) { return @([version]'2.41.2', [version]'2.40.0') }
+                return @([version]'2.41.2')
+            }
+            @([version]'2.40.0')
+        }
+        $code = Invoke-Run @{ AgentGrantsFile = (New-GrantsFile -Grants @((New-AgentGrantEntry))) }
+        $code | Should -Be 0
+        $script:Installs | Should -Contain 'Microsoft.Graph.Authentication'
+        $script:Installs | Should -Not -Contain 'Microsoft.Graph.Applications'
+        Should -Invoke Install-NeologikModule -ParameterFilter { $Name -eq 'Microsoft.Graph.Authentication' -and $RequiredVersion -eq [version]'2.40.0' }
+        $script:Imports | Should -Contain 'Microsoft.Graph.Authentication 2.40.0'
+        $script:Imports | Should -Contain 'Microsoft.Graph.Applications 2.40.0'
+        $script:Imports | Should -Not -Contain 'Microsoft.Graph.Authentication 2.41.2'
+    }
+
     It 'stops with ACTION REQUIRED when a module cannot be installed' {
         Mock Get-NeologikAvailableModuleVersion { @() }
         Mock Install-NeologikModule { throw 'No match was found for the specified search criteria' }
