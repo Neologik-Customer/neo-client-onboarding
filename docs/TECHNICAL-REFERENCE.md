@@ -69,7 +69,7 @@ The onboarding kit has a version, which follows the version of the Neologik Plat
 | `Az.KeyVault` | 5.0.0 |
 | `Az.Storage` | 6.0.0 |
 | `Az.ManagedServiceIdentity` | 1.0.0 |
-| `Microsoft.Graph` | 2.0.0. When the module is missing, the onboarding script installs version 2.40.0 exactly. Every file of version 2.40.0 carries a valid signature of Microsoft Corporation |
+| `Microsoft.Graph` | 2.0.0. The onboarding script uses five Microsoft Graph modules: `Microsoft.Graph.Authentication`, `Microsoft.Graph.Identity.DirectoryManagement`, `Microsoft.Graph.Identity.SignIns`, `Microsoft.Graph.Groups` and `Microsoft.Graph.Applications`. The onboarding script loads all five at one version, before the sign-in. The version is the version that the PowerShell window already holds, or else the highest version that the five modules share. When the five modules share no version, the onboarding script installs version 2.40.0 exactly. Every file of version 2.40.0 carries a valid signature of Microsoft Corporation |
 
 ### Signature checks
 
@@ -501,6 +501,7 @@ A Neologik engineer then imports the certificate into Neologik's central Key Vau
 | "The script requires PowerShell 7.4 or later." | The PowerShell version is older than 7.4, or you opened Windows PowerShell | Install PowerShell 7 from https://aka.ms/powershell and open PowerShell 7 |
 | The onboarding script cannot install the modules | The workstation cannot reach the PowerShell Gallery, or a policy prevents the installation | Install each module listed under [PowerShell modules](#powershell-modules) with `Install-Module <name> -Scope CurrentUser`. Install `Microsoft.Graph` with `Install-Module Microsoft.Graph -RequiredVersion 2.40.0 -Scope CurrentUser`. Then run the onboarding script with `-SkipModuleInstall` |
 | The onboarding script reports that a PowerShell module failed the signature check | A file of a downloaded module has no valid signature, or a script file has the signature of another publisher | Run the onboarding script again later. When the check fails again, email the log to support@neologik.ai |
+| "This PowerShell window already holds version ... of the Microsoft Graph modules" | An earlier command in the same PowerShell window loaded another version of the Microsoft Graph modules | Open a new PowerShell 7 window and run the onboarding script again |
 | The onboarding script reports that the PowerShell installer failed the signature check | The downloaded installer has no valid signature of Microsoft Corporation | Install PowerShell 7 from https://aka.ms/powershell and open PowerShell 7 |
 | The sign-in fails | The account or the tenant is wrong, or the workstation holds an old session | Run the onboarding script again. Type `Y` at the question `Sign in to Azure again? (default: N)` |
 | "Insufficient permissions" | The account lacks Owner on the subscription or lacks Global Administrator, or the Owner role has a condition | Obtain the role. For an Owner role with a condition: in the Azure portal, open the subscription, then **Access control (IAM)**, then **Role assignments**. On the **Owner** row, choose **View/Edit** in the **Condition** column, select **Allow user to assign all roles (highly privileged)** and save. Then run the onboarding script again |

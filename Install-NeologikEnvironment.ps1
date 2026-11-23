@@ -222,7 +222,7 @@ $WarningPreference = 'Continue'
 
 # The version of the onboarding kit. The script records the version on the resource group, in the tag NeologikOnboardingKit.
 # The configuration file records the same version, in the field KitVersion.
-$script:KitVersion = 'v5.2.5'
+$script:KitVersion = 'v5.2.6'
 
 # The version of the onboarding script is the version of the onboarding kit, so the two versions never differ.
 # The script prints the version when a run starts. The configuration file records the version in the field ScriptVersion.
@@ -307,9 +307,23 @@ if (Test-Path $script:GuestUsersFile) {
 # The version of Microsoft Graph PowerShell that the script installs. Every file of this
 # version carries a valid signature of Microsoft Corporation.
 $script:GraphModuleVersion = '2.40.0'
+# The oldest version of Microsoft Graph PowerShell that the script accepts on the workstation.
+$script:GraphModuleMinimumVersion = '2.0.0'
+
+# The Microsoft Graph modules that the script imports. Each module requires the module
+# Microsoft.Graph.Authentication at the same version as itself, so the script imports
+# every module at one version that all the modules share.
+$script:GraphModules = @(
+    'Microsoft.Graph.Authentication',
+    'Microsoft.Graph.Identity.DirectoryManagement',
+    'Microsoft.Graph.Identity.SignIns',
+    'Microsoft.Graph.Groups',
+    'Microsoft.Graph.Applications'
+)
 
 # The PowerShell modules that the script requires. InstallVersion is the exact version
-# that the script installs when the module is missing.
+# that the script installs when the module is missing. Modules names the modules that
+# must share one installed version, at or above MinVersion.
 $script:RequiredModules = @(
     # Az.Accounts 5.2.0 is the first version in which Connect-AzAccount accepts -ClaimsChallenge.
     # The sign-in needs -ClaimsChallenge to meet the multi-factor authentication requirement of Azure.
@@ -319,7 +333,7 @@ $script:RequiredModules = @(
     @{ Name = 'Az.KeyVault'; MinVersion = '5.0.0' },
     @{ Name = 'Az.Storage'; MinVersion = '6.0.0' },
     @{ Name = 'Az.ManagedServiceIdentity'; MinVersion = '1.0.0' },
-    @{ Name = 'Microsoft.Graph'; MinVersion = '2.0.0'; InstallVersion = $script:GraphModuleVersion }
+    @{ Name = 'Microsoft.Graph'; MinVersion = $script:GraphModuleMinimumVersion; InstallVersion = $script:GraphModuleVersion; Modules = $script:GraphModules }
 )
 
 # The file types that the signature check of a module reads. Microsoft Corporation publishes each
@@ -1184,7 +1198,20 @@ function Test-RequiredModules {
     $missingModules = @()
 
     foreach ($module in $script:RequiredModules) {
-        $installedModule = Get-Module -ListAvailable -Name $module.Name | 
+        if ($module.Modules) {
+            # The modules must share one installed version. Modules of different versions fail at the import.
+            $sharedVersion = Get-NeologikSharedModuleVersion -Names $module.Modules -MinimumVersion $module.MinVersion
+            if ($sharedVersion) {
+                Write-Log "The modules of $($module.Name) share version $sharedVersion" -Level Info
+            }
+            else {
+                Write-Log "The modules of $($module.Name) share no installed version $($module.MinVersion) or later: $($module.Modules -join ', ')" -Level Warning
+                $missingModules += $module
+            }
+            continue
+        }
+
+        $installedModule = Get-Module -ListAvailable -Name $module.Name |
             Where-Object { $_.Version -ge [Version]$module.MinVersion } |
             Sort-Object Version -Descending |
             Select-Object -First 1
@@ -1281,6 +1308,81 @@ function Initialize-RequiredModules {
     else {
         throw "Required modules are missing. Install the modules and run this script again."
     }
+}
+
+function Get-NeologikSharedModuleVersion {
+    <#
+    .SYNOPSIS
+        Returns the highest installed version, at or above the minimum version, that
+        every named module has. Returns nothing when the modules share no version.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$Names,
+
+        [Parameter(Mandatory = $true)]
+        [string]$MinimumVersion
+    )
+
+    $shared = $null
+    foreach ($name in $Names) {
+        $versions = @(Get-Module -ListAvailable -Name $name -ErrorAction SilentlyContinue |
+            ForEach-Object { [Version]$_.Version } |
+            Where-Object { $_ -ge [Version]$MinimumVersion })
+        # A direct assignment keeps an empty list. An if statement that returns an empty list assigns $null.
+        if ($null -eq $shared) { $shared = $versions } else { $shared = @($shared | Where-Object { $versions -contains $_ }) }
+    }
+    return @($shared | Sort-Object -Descending) | Select-Object -First 1
+}
+
+function Import-NeologikGraphModules {
+    <#
+    .SYNOPSIS
+        Imports each Microsoft Graph module that the script uses, at one version that
+        all the modules share.
+    .DESCRIPTION
+        An import without a version loads the newest installed version of a module. Each
+        Microsoft Graph module requires Microsoft.Graph.Authentication at the same version
+        as itself, and one PowerShell window cannot load two versions of one library. A
+        workstation that holds Microsoft Graph modules of different versions therefore
+        fails at an import without a version. The function imports every module at one
+        version: the version that the PowerShell window already holds, or else the highest
+        installed version that every module has. The function runs before the first
+        Microsoft Graph command, because a command loads the newest version of its module.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $loadedVersion = $null
+    foreach ($name in $script:GraphModules) {
+        $loaded = @(Get-Module -Name $name) | Select-Object -First 1
+        if ($loaded) {
+            $loadedVersion = [Version]$loaded.Version
+            break
+        }
+    }
+
+    $version = $loadedVersion
+    if (-not $version) {
+        $version = Get-NeologikSharedModuleVersion -Names $script:GraphModules -MinimumVersion $script:GraphModuleMinimumVersion
+    }
+    if (-not $version) {
+        throw "The Microsoft Graph modules $($script:GraphModules -join ', ') share no installed version. Run the script again without -SkipModuleInstall, and the script installs version $($script:GraphModuleVersion)."
+    }
+
+    foreach ($name in $script:GraphModules) {
+        try {
+            Import-Module -Name $name -RequiredVersion $version -ErrorAction Stop
+        }
+        catch {
+            if ($loadedVersion) {
+                throw "This PowerShell window already holds version $loadedVersion of the Microsoft Graph modules, and the script could not import the module $name at that version: $($_.Exception.Message) Open a new PowerShell 7 window and run the script again."
+            }
+            throw "The script could not import the module $name, version ${version}: $($_.Exception.Message)"
+        }
+    }
+    Write-Log "Imported the Microsoft Graph modules, version $version" -Level Info
 }
 
 #endregion
@@ -1428,7 +1530,7 @@ function Connect-AzureEnvironment {
         # Import required modules
         Import-Module Az.Accounts -ErrorAction Stop
         Import-Module Az.Resources -ErrorAction Stop
-        Import-Module Microsoft.Graph.Authentication -ErrorAction Stop
+        # Start-NeologikOnboarding has imported each Microsoft Graph module, at one shared version.
 
         # Check whether an Azure session exists
         $currentContext = Get-AzContext -ErrorAction SilentlyContinue
@@ -1650,9 +1752,6 @@ function Test-RequiredPermissions {
     Write-Log "Checking the roles of the signed-in user..." -Level Info
 
     try {
-        # Import the Microsoft Graph modules
-        Import-Module Microsoft.Graph.Identity.DirectoryManagement -ErrorAction Stop
-
         # Read the account of the signed-in user
         $userAccount = $script:ConfigData['UserAccount']
         
@@ -1990,8 +2089,6 @@ function Invoke-GuestUserInvitation {
     Write-Log "Inviting Neologik guest users..." -Level Info
 
     try {
-        Import-Module Microsoft.Graph.Identity.SignIns -ErrorAction Stop
-
         $invitedUsers = @()
 
         foreach ($email in $GuestEmails) {
@@ -2140,8 +2237,6 @@ function New-NeologikSecurityGroups {
     Write-Log "Creating the Neologik security groups..." -Level Info
 
     try {
-        Import-Module Microsoft.Graph.Groups -ErrorAction Stop
-
         # The last part of each group name is the short name. The short name is <org><env><index>,
         # or the short name from the answer file.
         $shortName = if (-not [string]::IsNullOrWhiteSpace([string]$script:ConfigData['SolutionShortName'])) { [string]$script:ConfigData['SolutionShortName'] }
@@ -2437,8 +2532,6 @@ function New-NeologikAppRegistration {
     Write-Log "Creating the application registration of the deployment identity..." -Level Info
 
     try {
-        Import-Module Microsoft.Graph.Applications -ErrorAction Stop
-
         # The last part of the application name is the short name.
         $appName = if ([string]::IsNullOrWhiteSpace($OrganizationCode)) {
             "Neologik GitHub Service Connection"
@@ -2546,8 +2639,6 @@ function Get-NeologikExistingAppRegistration {
     Write-Log "Using the deployment service principal that you created, object ID $ServicePrincipalObjectId..." -Level Info
 
     try {
-        Import-Module Microsoft.Graph.Applications -ErrorAction Stop
-
         # Read the service principal by the object ID, to obtain the client ID
         $sp = Get-MgServicePrincipal -ServicePrincipalId $ServicePrincipalObjectId -ErrorAction Stop
         Write-Log "Service principal found: '$($sp.DisplayName)', client ID $($sp.AppId)" -Level Success
@@ -3317,9 +3408,6 @@ function New-NeologikNceAuthApp {
     Write-Log "Creating the Platform Sign-in application, for the sign-in to the Neologik Admin Tool and to Apps..." -Level Info
 
     try {
-        Import-Module Microsoft.Graph.Applications -ErrorAction Stop
-        Import-Module Microsoft.Graph.Groups -ErrorAction Stop
-
         $solutionName = [string]$script:ConfigData['SolutionName']
         $shortName = [string]$script:ConfigData['SolutionShortName']
         $hostName = [string]$script:ConfigData['HostName']
@@ -4596,8 +4684,6 @@ function New-NeologikManagedIdentities {
             if ($miDef.EntraRole) {
                 Write-Log "Assigning the directory role $($miDef.EntraRole) in Microsoft Entra ID..." -Level Info
                 
-                Import-Module Microsoft.Graph.Identity.DirectoryManagement -ErrorAction Stop
-                
                 $entraRole = Get-MgDirectoryRole -Filter "displayName eq '$($miDef.EntraRole)'" -ErrorAction SilentlyContinue
                 
                 if (-not $entraRole) {
@@ -5601,6 +5687,13 @@ function Start-NeologikOnboarding {
         # Step 2: Check the modules and install each module that is missing.
         # With -SkipModuleInstall the script installs nothing and stops when a module is missing.
         Initialize-RequiredModules -SkipInstall:$SkipModuleInstall
+
+        # Step 2b: Import the sign-in modules before any Azure or Microsoft Graph command runs.
+        # Az.Accounts and Az.Resources come first, as in the sign-in. Each Microsoft Graph
+        # module then loads at one version that all the Microsoft Graph modules share.
+        Import-Module Az.Accounts -ErrorAction Stop
+        Import-Module Az.Resources -ErrorAction Stop
+        Import-NeologikGraphModules
 
         # Step 3: Ask whether to sign in again
         $currentContext = Get-AzContext -ErrorAction SilentlyContinue

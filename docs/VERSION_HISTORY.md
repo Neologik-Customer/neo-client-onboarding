@@ -13,6 +13,7 @@ This document lists the versions of the Neologik onboarding kit. For each versio
 ## Contents
 
 1. [Scripts in this version](#scripts-in-this-version)
+2. [Version 5.2.6](#version-526)
 2. [Version 5.2.5](#version-525)
 2. [Version 5.2.4](#version-524)
 2. [Version 5.2.3](#version-523)
@@ -64,12 +65,24 @@ The table shows the version that each script reports.
 
 | Script | Version of the script | Purpose |
 |---|---|---|
-| `Install-NeologikEnvironment.ps1` | v5.2.5 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
-| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.5 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
+| `Install-NeologikEnvironment.ps1` | v5.2.6 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
+| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.6 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
 | `Export-NeologikCertificate.ps1` | 1.1 | Builds the PFX file for the TLS certificate of the environment, on the workstation |
 | `Register-NeologikResourceProviders.ps1` | 1.0 | Confirms the Azure resource provider registrations on the subscription |
-| `Upgrade-TeamsAppInstallations.ps1` | v0.2.4 | Upgrades the Neologik Teams app that each user has installed to the latest version in the Teams app catalogue |
+| `Upgrade-TeamsAppInstallations.ps1` | v0.2.5 | Upgrades the Neologik Teams app that each user has installed to the latest version in the Teams app catalogue |
 | `Remove-NeologikDirectoryObjects.ps1` | 1.2 | Deletes the directory objects of one environment, after the administrator confirms the list |
+
+## Version 5.2.6
+
+**Date**: 2026-11-23
+
+This version is on the line of Neologik Platform v5.2. The onboarding script and the Teams upgrade script run on a workstation that holds Microsoft Graph PowerShell modules of more than one version.
+
+| Item | Change |
+|---|---|
+| `Install-NeologikEnvironment.ps1` | The onboarding script imports the five Microsoft Graph modules that the script uses at one version, right after the module check and before the first Microsoft Graph command. The version is the version that the PowerShell window already holds, or else the highest installed version that the five modules share. The module check counts Microsoft Graph as missing when the five modules share no installed version 2.0.0 or later, and the onboarding script then installs version 2.40.0. Before this version, a workstation with a newer `Microsoft.Graph.Authentication` beside the other Microsoft Graph modules at 2.40.0 stopped the run at the check of the roles, with the message "Assembly with same name is already loaded" |
+| `Upgrade-TeamsAppInstallations.ps1` | Version v0.2.5. The Teams upgrade script imports its three Microsoft Graph modules at one version in the same way. When the three modules share no installed version, the Teams upgrade script installs version 2.40.0 of each module that lacks that version |
+| `Install-NeologikEnvironment.ps1` and `Grant-NeologikAgentAccess.ps1` | The version of the onboarding kit is v5.2.6 |
 
 ## Version 5.2.5
 
