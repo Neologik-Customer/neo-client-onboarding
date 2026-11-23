@@ -9,7 +9,7 @@ This document is the place to start. This document has two readers.
 | Reader | Where to read |
 |---|---|
 | Administrators | [Before you start](#before-you-start) and the sections that follow |
-| Approvers | [QUICK-REFERENCE.md](docs/QUICK-REFERENCE.md) and [secure-overview.md](docs/secure-overview.md) |
+| Approvers | [FULL-REFERENCE.md](docs/FULL-REFERENCE.md) and [secure-overview.md](docs/secure-overview.md) |
 
 ### The access of the deployment identity
 
@@ -26,7 +26,7 @@ Neologik deploys and operates the Neologik Platform through one deployment ident
 
 The onboarding kit includes each script in full. Approvers can read each script before an administrator runs the script.
 
-[QUICK-REFERENCE.md](docs/QUICK-REFERENCE.md) lists each change that the onboarding script makes and each permission that the onboarding script grants.
+[FULL-REFERENCE.md](docs/FULL-REFERENCE.md) lists each change that the onboarding script makes and each permission that the onboarding script grants.
 
 ## Contents
 
@@ -61,7 +61,7 @@ The onboarding kit includes each script in full. Approvers can read each script 
 
 | Script | When an administrator runs the script | What the script does | Guide |
 |---|---|---|---|
-| `Install-NeologikEnvironment.ps1` | Once, before Neologik deploys the environment | Creates the Azure resources, the security groups, the deployment identity, the Platform Sign-in application and the agent identity blueprint | This document, [TECHNICAL-REFERENCE.md](docs/TECHNICAL-REFERENCE.md) and [QUICK-REFERENCE.md](docs/QUICK-REFERENCE.md) |
+| `Install-NeologikEnvironment.ps1` | Once, before Neologik deploys the environment | Creates the Azure resources, the security groups, the deployment identity, the Platform Sign-in application and the agent identity blueprint | This document, [QUICK-REFERENCE.md](docs/QUICK-REFERENCE.md), [TECHNICAL-REFERENCE.md](docs/TECHNICAL-REFERENCE.md) and [FULL-REFERENCE.md](docs/FULL-REFERENCE.md) |
 | `Grant-NeologikAgentAccess.ps1` | When an agent or an App is to work unattended in Microsoft 365, and again whenever either grants file changes | Applies the grants that the agent grants file and the mailbox grants file list: the grants to agent users and the mailbox grants of the email channels | [GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md](docs/GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md) |
 | `Export-NeologikCertificate.ps1` | When you prepare your TLS certificate | Builds a PFX file on the workstation. Contacts no service | [PFX-CERT-GUIDE.md](docs/PFX-CERT-GUIDE.md) |
 | `Register-NeologikResourceProviders.ps1` | When the onboarding script reports that an Azure resource provider is still registering | Confirms the Azure resource provider registrations on the subscription | [TECHNICAL-REFERENCE.md](docs/TECHNICAL-REFERENCE.md#resource-provider-registration) |
@@ -75,12 +75,13 @@ This document is in the root of the onboarding kit. Every other document is in t
 | Document | Purpose |
 |---|---|
 | [README.md](README.md) | This document. The place to start |
+| [QUICK-REFERENCE.md](docs/QUICK-REFERENCE.md) | A simple guide to the onboarding script: who can run it, how to run it and every option |
 | [PRE-ONBOARDING-INFO-GATHERING.md](docs/PRE-ONBOARDING-INFO-GATHERING.md) | The values to collect before an administrator runs the onboarding script |
 | [NETWORK-GUIDE.md](docs/NETWORK-GUIDE.md) | The address ranges and the DNS names of an environment, for the person who plans your networks |
-| [QUICK-REFERENCE.md](docs/QUICK-REFERENCE.md) | For Approvers. Each change that the onboarding script makes and each permission that the onboarding script grants |
+| [FULL-REFERENCE.md](docs/FULL-REFERENCE.md) | For Approvers. Each change that the onboarding script makes and each permission that the onboarding script grants |
 | [secure-overview.md](docs/secure-overview.md) | For Approvers. A summary on one page of the access that the onboarding script grants |
 | [CREATE-SP-GUIDE.md](docs/CREATE-SP-GUIDE.md) | How to create the deployment service principal yourself. The onboarding script otherwise creates the deployment service principal |
-| [PFX-CERT-GUIDE.md](docs/PFX-CERT-GUIDE.md) | How to prepare your own TLS certificate, when you do not choose a Neologik-managed certificate |
+| [PFX-CERT-GUIDE.md](docs/PFX-CERT-GUIDE.md) | How to prepare your own TLS certificate, only when your organisation's policy requires your own certificate. Neologik provides the certificate otherwise |
 | [FINISHING-STEPS-GUIDE.md](docs/FINISHING-STEPS-GUIDE.md) | The steps that follow the deployment by Neologik |
 | [AGENT-ACCOUNT-ACCESS-GUIDE.md](docs/AGENT-ACCOUNT-ACCESS-GUIDE.md) | How to give an agent account access to a mailbox, a site or a team |
 | [GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md](docs/GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md) | What the grants script, `Grant-NeologikAgentAccess.ps1`, applies |
@@ -105,7 +106,7 @@ This document is in the root of the onboarding kit. Every other document is in t
 | Stage | Who acts | What happens |
 |---|---|---|
 | 1. Onboarding | A Global Administrator who is also Owner of the subscription | The Global Administrator runs the onboarding script. The onboarding script creates the Azure resources, the security groups, the deployment identity, the Platform Sign-in application and the agent identity blueprint |
-| 2. Certificate | An administrator | The administrator chooses how the environment gets its TLS certificate. With a Neologik-managed certificate, Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, installs the certificate once the DNS record points at the environment, and renews the certificate every 60 days; the administrator imports nothing. With your own certificate, the administrator imports the certificate into the Key Vault. Neologik then copies the certificate, private key included, into Neologik's central Key Vault. Each deployment of the ingress reads the certificate from Neologik's central Key Vault. |
+| 2. Certificate | Neologik | Neologik provides the TLS certificate: Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, installs the certificate once the DNS record points at the environment, and renews the certificate every 60 days. Your administrator imports nothing. Only when your organisation's policy requires your own certificate, and you told Neologik before onboarding, does an administrator import the certificate into the Key Vault. Neologik then copies the certificate, private key included, into Neologik's central Key Vault. Each deployment of the ingress reads the certificate from Neologik's central Key Vault. |
 | 3. Deployment | Neologik | Neologik deploys each service of the Neologik Platform to your resource group |
 | 4. DNS | The person who manages your DNS | The person creates the DNS record for the host name of the environment |
 | 5. Consent | A Global Administrator | Neologik sends a consent link for each sign-in application. The Global Administrator opens each consent link and gives administrator consent |
@@ -232,6 +233,34 @@ You can prepare every answer before the run.
 
 Each value then appears as the default value of the matching question. [TECHNICAL-REFERENCE.md](docs/TECHNICAL-REFERENCE.md#answer-file) describes each field.
 
+### Names the onboarding script uses
+
+The onboarding script builds the name of each object from your answers. Press Enter at each name question to accept the standard name.
+
+| Variable | Meaning | Example |
+|---|---|---|
+| `<org>` | Organisation code, three characters, lower case | `abc` |
+| `<env>` | Environment type, `dev` or `prd` | `dev` |
+| `<region>` | Short form of the Azure region, from the Microsoft Cloud Adoption Framework | `uks` for `uksouth`, `ukw` for `ukwest` |
+| `<index>` | Environment index, `01` to `99` | `01` |
+| `<short name>` | `<org><env><index>` | `abcdev01` |
+| `<solution name>` | `neo-<org><env>-<region>-<index>` | `neo-abcdev-uks-01` |
+
+With organisation code `abc`, a `dev` environment in `uksouth` and index `01`, the onboarding script creates these objects.
+
+| Object | Name |
+|---|---|
+| Resource group | `rg-neo-abcdev-uks-01` |
+| Key Vault | `kvabcdev01` |
+| Storage account | `stneodeployabcdevuks01` |
+| Security groups | `Neologik User Group - abcdev01`<br>`Neologik NCE Contributors - abcdev01`<br>`Neologik NCE Admins - abcdev01`<br>`Neologik Admin User Group - abcdev01` |
+| Deployment identity | `Neologik GitHub Service Connection - abcdev01` |
+| Platform Sign-in application | `Neologik Platform Sign-in - abcdev01` |
+| Agent identity blueprint | `Neologik Agent Blueprint - default - abcdev01` |
+| Managed identities | `neologik-script-runner-service-connection-abcdev01`<br>`neologik-sql-managed-identity-abcdev01`<br>`neologik-directory-managed-identity-abcdev01`<br>`neologik-system-task-managed-identity-abcdev01` |
+
+[FULL-REFERENCE.md](docs/FULL-REFERENCE.md) lists the roles and permissions of each object.
+
 ## After the onboarding script completes
 
 The completion summary lists each object that the onboarding script created. The onboarding script writes two files to the folder of the onboarding kit.
@@ -255,13 +284,13 @@ The onboarding script reports each resource provider registration that is not ye
 .\Register-NeologikResourceProviders.ps1
 ```
 
-### 3. Provide your TLS certificate
+### 3. The TLS certificate
 
-The environment needs a TLS certificate for the host name. Choose one of two ways, and tell Neologik which one you chose.
+The environment needs a TLS certificate for the host name. Neologik provides the certificate, and you have nothing to import or renew. Use your own certificate only when your organisation's policy requires it: tell Neologik before onboarding, then follow **Your own certificate** below.
 
-**A Neologik-managed certificate.** Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, installs the certificate once the DNS record for the host name points at the environment, and renews the certificate every 60 days. You import nothing and renew nothing. One check applies: when your DNS zone publishes CAA records, which name the certificate authorities allowed to issue certificates for your domain, add a record that allows `sectigo.com`, the issuing authority behind ZeroSSL, for example `0 issue "sectigo.com"`. A zone without CAA records needs no change.
+**The Neologik-managed certificate, the default.** Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, installs the certificate once the DNS record for the host name points at the environment, and renews the certificate every 60 days. You import nothing and renew nothing. One check applies: when your DNS zone publishes CAA records, which name the certificate authorities allowed to issue certificates for your domain, add a record that allows `sectigo.com`, the issuing authority behind ZeroSSL, for example `0 issue "sectigo.com"`. A zone without CAA records needs no change.
 
-**Your own certificate.** Import the certificate into the Key Vault of the environment:
+**Your own certificate, only when your organisation's policy requires it.** Import the certificate into the Key Vault of the environment:
 
 1. Prepare a `.pfx` file for the host name of the environment, as described in [PFX-CERT-GUIDE.md](docs/PFX-CERT-GUIDE.md).
 2. In the Azure portal, open the Key Vault that the completion summary names.

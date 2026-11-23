@@ -50,7 +50,7 @@
     # Shows what a run would upgrade and upgrades nothing.
 
 .NOTES
-    Version: v0.2.4
+    Version: v0.2.5
     Requires: PowerShell 7.4 or later
     Requires: the Microsoft Graph PowerShell modules. The script installs the modules
     for the current user when the modules are missing
@@ -82,7 +82,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $InformationPreference = 'Continue'
 
-$script:Version = 'v0.2.4'
+$script:Version = 'v0.2.5'
 # The version of Microsoft Graph PowerShell that the script installs when a module is
 # missing. Every file of this version carries a valid signature of Microsoft Corporation.
 $script:GraphModuleVersion = '2.40.0'
@@ -138,11 +138,35 @@ function Test-PowerShellVersion {
     Write-Log "PowerShell $($PSVersionTable.PSVersion) OK" -Level Success
 }
 
-function Install-GraphModule {
-    $required = @('Microsoft.Graph.Authentication', 'Microsoft.Graph.Users', 'Microsoft.Graph.Teams')
-    $missing = $required | Where-Object { -not (Get-Module -ListAvailable -Name $_) }
+function Get-NeologikSharedModuleVersion {
+    <#
+    .SYNOPSIS
+        Returns the highest installed version that every named module has. Returns
+        nothing when the modules share no version.
+    #>
+    param([string[]]$Names)
 
-    if ($missing) {
+    $shared = $null
+    foreach ($name in $Names) {
+        $versions = @(Get-Module -ListAvailable -Name $name -ErrorAction SilentlyContinue | ForEach-Object { [Version]$_.Version })
+        # A direct assignment keeps an empty list. An if statement that returns an empty list assigns $null.
+        if ($null -eq $shared) { $shared = $versions } else { $shared = @($shared | Where-Object { $versions -contains $_ }) }
+    }
+    return @($shared | Sort-Object -Descending) | Select-Object -First 1
+}
+
+function Install-GraphModule {
+    # Each Microsoft Graph module requires Microsoft.Graph.Authentication at the same version as
+    # itself, and one PowerShell window cannot load two versions of one library. The script
+    # therefore imports the three modules at one version: the version that the PowerShell window
+    # already holds, or else the highest installed version that the three modules share.
+    $required = @('Microsoft.Graph.Authentication', 'Microsoft.Graph.Users', 'Microsoft.Graph.Teams')
+    $loaded = @($required | ForEach-Object { @(Get-Module -Name $_) }) | Select-Object -First 1
+    $version = if ($loaded) { [Version]$loaded.Version } else { Get-NeologikSharedModuleVersion -Names $required }
+
+    if (-not $version) {
+        # The modules share no version. The script installs each module that lacks the version that the script installs.
+        $missing = @($required | Where-Object { -not (Find-NeologikInstalledModule -Name $_ -RequiredVersion $script:GraphModuleVersion) })
         $gallery = Get-PSRepository -Name 'PSGallery' -ErrorAction SilentlyContinue
         if ($gallery -and $gallery.InstallationPolicy -ne 'Trusted') {
             Write-Log "Marking the PowerShell Gallery as a trusted repository" -Level Info
@@ -155,12 +179,21 @@ function Install-GraphModule {
 
         # Check the signature of each file that the download brought, before the script imports any module.
         Assert-NeologikModuleSignature -Modules @($missing | ForEach-Object { @{ Name = $_; MinVersion = ''; InstallVersion = $script:GraphModuleVersion } })
+        $version = [Version]$script:GraphModuleVersion
     }
 
     foreach ($module in $required) {
-        Import-Module $module -ErrorAction Stop
+        try {
+            Import-Module $module -RequiredVersion $version -ErrorAction Stop
+        }
+        catch {
+            if ($loaded) {
+                throw "This PowerShell window already holds version $($loaded.Version) of the Microsoft Graph modules, and the script could not import the module $module at that version: $($_.Exception.Message) Open a new PowerShell 7 window and run the script again."
+            }
+            throw
+        }
     }
-    Write-Log "The Microsoft Graph modules are ready" -Level Success
+    Write-Log "The Microsoft Graph modules are ready, version $version" -Level Success
 }
 
 # The file types that the signature check of a module reads. Microsoft Corporation publishes each

@@ -12,7 +12,7 @@ This document describes the onboarding script, `Install-NeologikEnvironment.ps1`
 | The objects that the onboarding script creates | [What the onboarding script creates](#what-the-onboarding-script-creates) |
 | The files that the onboarding script writes | [Output files](#output-files) |
 
-[QUICK-REFERENCE.md](QUICK-REFERENCE.md) is the security description of the onboarding script. `QUICK-REFERENCE.md` lists each change that the onboarding script makes and each permission that the onboarding script grants.
+[FULL-REFERENCE.md](FULL-REFERENCE.md) is the security description of the onboarding script. `FULL-REFERENCE.md` lists each change that the onboarding script makes and each permission that the onboarding script grants.
 
 | Item | Value |
 |---|---|
@@ -69,7 +69,7 @@ The onboarding kit has a version, which follows the version of the Neologik Plat
 | `Az.KeyVault` | 5.0.0 |
 | `Az.Storage` | 6.0.0 |
 | `Az.ManagedServiceIdentity` | 1.0.0 |
-| `Microsoft.Graph` | 2.0.0. When the module is missing, the onboarding script installs version 2.40.0 exactly. Every file of version 2.40.0 carries a valid signature of Microsoft Corporation |
+| `Microsoft.Graph` | 2.0.0. The onboarding script uses five Microsoft Graph modules: `Microsoft.Graph.Authentication`, `Microsoft.Graph.Identity.DirectoryManagement`, `Microsoft.Graph.Identity.SignIns`, `Microsoft.Graph.Groups` and `Microsoft.Graph.Applications`. The onboarding script loads all five at one version, before the sign-in. The version is the version that the PowerShell window already holds, or else the highest version that the five modules share. When the five modules share no version, the onboarding script installs version 2.40.0 exactly. Every file of version 2.40.0 carries a valid signature of Microsoft Corporation |
 
 ### Signature checks
 
@@ -461,12 +461,12 @@ Neither file contains a secret. Both files contain sign-in names and email addre
 
 ## The TLS certificate
 
-The environment's TLS certificate comes from one of two sources, chosen at onboarding.
+Neologik provides the environment's TLS certificate. Your own certificate is used only when your organisation's policy requires it, agreed with Neologik before onboarding.
 
 | Source | What happens |
 |---|---|
-| A Neologik-managed certificate | Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, proves control of the host name over HTTP at the path `/.well-known/acme-challenge/` of the environment, installs the certificate once the DNS record for the host name points at the environment, and renews the certificate every 60 days. Neologik's central Key Vault holds the certificate and the private key. Where your DNS zone publishes CAA records, a record that allows `sectigo.com` is needed; a zone without CAA records needs no change |
-| Your own certificate | You provide the certificate by one of the two methods below. [PFX-CERT-GUIDE.md](PFX-CERT-GUIDE.md) explains how to prepare the PFX file |
+| A Neologik-managed certificate, the default | Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, proves control of the host name over HTTP at the path `/.well-known/acme-challenge/` of the environment, installs the certificate once the DNS record for the host name points at the environment, and renews the certificate every 60 days. Neologik's central Key Vault holds the certificate and the private key. Where your DNS zone publishes CAA records, a record that allows `sectigo.com` is needed; a zone without CAA records needs no change |
+| Your own certificate, only when your organisation's policy requires it | You provide the certificate by one of the two methods below. [PFX-CERT-GUIDE.md](PFX-CERT-GUIDE.md) explains how to prepare the PFX file |
 
 Your own certificate must contain the server certificate, the intermediate certificates and the private key.
 
@@ -501,6 +501,9 @@ A Neologik engineer then imports the certificate into Neologik's central Key Vau
 | "The script requires PowerShell 7.4 or later." | The PowerShell version is older than 7.4, or you opened Windows PowerShell | Install PowerShell 7 from https://aka.ms/powershell and open PowerShell 7 |
 | The onboarding script cannot install the modules | The workstation cannot reach the PowerShell Gallery, or a policy prevents the installation | Install each module listed under [PowerShell modules](#powershell-modules) with `Install-Module <name> -Scope CurrentUser`. Install `Microsoft.Graph` with `Install-Module Microsoft.Graph -RequiredVersion 2.40.0 -Scope CurrentUser`. Then run the onboarding script with `-SkipModuleInstall` |
 | The onboarding script reports that a PowerShell module failed the signature check | A file of a downloaded module has no valid signature, or a script file has the signature of another publisher | Run the onboarding script again later. When the check fails again, email the log to support@neologik.ai |
+| "This PowerShell window already holds version ... of the Microsoft Graph modules" | An earlier command in the same PowerShell window loaded another version of the Microsoft Graph modules | Open a new PowerShell 7 window and run the onboarding script again |
+| "Microsoft Graph refused the token", and a browser window opens | A Conditional Access policy of your tenant asked for a new sign-in to Microsoft Graph, for example a policy on the network location | Sign in in the browser window. The onboarding script continues |
+| "Microsoft Graph refused the interactive sign-in as well" | A Conditional Access policy of your tenant blocks Microsoft Graph from the network of the workstation | Run the onboarding script from a network that the policy trusts. The Microsoft Entra sign-in log names the policy and the IP address that Microsoft Graph saw |
 | The onboarding script reports that the PowerShell installer failed the signature check | The downloaded installer has no valid signature of Microsoft Corporation | Install PowerShell 7 from https://aka.ms/powershell and open PowerShell 7 |
 | The sign-in fails | The account or the tenant is wrong, or the workstation holds an old session | Run the onboarding script again. Type `Y` at the question `Sign in to Azure again? (default: N)` |
 | "Insufficient permissions" | The account lacks Owner on the subscription or lacks Global Administrator, or the Owner role has a condition | Obtain the role. For an Owner role with a condition: in the Azure portal, open the subscription, then **Access control (IAM)**, then **Role assignments**. On the **Owner** row, choose **View/Edit** in the **Condition** column, select **Allow user to assign all roles (highly privileged)** and save. Then run the onboarding script again |

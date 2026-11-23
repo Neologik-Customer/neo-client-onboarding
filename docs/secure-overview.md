@@ -2,7 +2,7 @@
 
 ## Overview
 
-This page summarises the access that the onboarding script, `Install-NeologikEnvironment.ps1`, grants. This page is for approvers who need the security position on one page. [QUICK-REFERENCE.md](QUICK-REFERENCE.md) gives the full description, with each call that the onboarding script makes.
+This page summarises the access that the onboarding script, `Install-NeologikEnvironment.ps1`, grants. This page is for approvers who need the security position on one page. [FULL-REFERENCE.md](FULL-REFERENCE.md) gives the full description, with each call that the onboarding script makes.
 
 A Global Administrator who is also Owner of the subscription runs the onboarding script once. The onboarding script prepares one resource group and the directory objects of one Neologik Platform environment.
 
@@ -82,4 +82,4 @@ The onboarding script creates two client secrets. Each client secret is valid fo
 
 The onboarding script never prints a client secret. The onboarding script never writes a client secret to the log or to a file.
 
-The TLS certificate is separate from the client secrets. An administrator imports the certificate into your Key Vault. Neologik then copies the certificate, private key included, into Neologik's central Key Vault. Each deployment of the ingress reads the certificate from Neologik's central Key Vault.
+The TLS certificate is separate from the client secrets. Neologik provides and renews the certificate by default, and your Key Vault holds nothing for the certificate. Only when your organisation's policy requires your own certificate does an administrator import the certificate into your Key Vault. Neologik then copies the certificate, private key included, into Neologik's central Key Vault. Each deployment of the ingress reads the certificate from Neologik's central Key Vault.
