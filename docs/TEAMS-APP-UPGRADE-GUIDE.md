@@ -32,7 +32,7 @@ Step 2 saves time. Without step 2, Microsoft Teams upgrades each user only when 
 | Workstation | Windows, macOS or Linux, with PowerShell 7.4 or later. Windows PowerShell 5.1 cannot run the script. The script needs no administrator rights on the workstation |
 | Network | The workstation must reach Microsoft Graph and the PowerShell Gallery |
 
-The script installs version 2.40.0 of the modules `Microsoft.Graph.Authentication`, `Microsoft.Graph.Users` and `Microsoft.Graph.Teams` for your user account when a module is missing. Before the script loads the modules, the script checks the Authenticode signature of each file of each module that the script installed. When a file fails the check, the script removes each module that the script installed in the run, and stops.
+The script uses the modules `Microsoft.Graph.Authentication`, `Microsoft.Graph.Users` and `Microsoft.Graph.Teams`, and loads all three at one version. The version is the version that the PowerShell window already holds, or else the highest version that the three modules share on your workstation. When the three modules share no version, the script installs version 2.40.0 of each module that lacks that version, for your user account. Before the script loads the modules, the script checks the Authenticode signature of each file of each module that the script installed. When a file fails the check, the script removes each module that the script installed in the run, and stops.
 
 To check the PowerShell version:
 
@@ -144,6 +144,7 @@ The script makes one change only. The script upgrades the Teams app that a user 
 | The report shows `Failed` for a user | Microsoft Teams refused the upgrade for that user | Read the reason in the column `Status`. Run the script again |
 | The run ended early | An error occurred, or somebody closed the window | Run the script again. The report shows `AlreadyLatest` for each user that the earlier run upgraded |
 | The script reports that a PowerShell module failed the signature check | A file of a downloaded module has no valid signature, or a script file has the signature of another publisher | Run the script again later. When the check fails again, email the log to support@neologik.ai |
+| "This PowerShell window already holds version ... of the Microsoft Graph modules" | An earlier command in the same PowerShell window loaded another version of the Microsoft Graph modules | Open a new PowerShell 7 window and run the script again |
 
 ## Help
 

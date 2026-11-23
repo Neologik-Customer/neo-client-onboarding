@@ -2,7 +2,7 @@
 
 ## Overview
 
-Your users reach the Neologik environment over HTTPS at the host name of the environment, for example `neologik.contoso.com`. The environment needs a TLS certificate for that host name. This guide applies when you provide your own certificate. When you choose a Neologik-managed certificate, Neologik obtains and renews the certificate, and nothing in this guide is needed; the README describes the choice.
+Your users reach the Neologik environment over HTTPS at the host name of the environment, for example `neologik.contoso.com`. The environment needs a TLS certificate for that host name. Neologik provides and renews that certificate, so most customers need nothing in this guide. This guide applies only when your organisation's policy requires your own certificate and you agreed this with Neologik before onboarding.
 
 | Requirement | Detail |
 |---|---|
