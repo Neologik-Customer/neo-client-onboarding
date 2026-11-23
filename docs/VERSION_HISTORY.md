@@ -82,6 +82,8 @@ This version is on the line of Neologik Platform v5.2. The onboarding script and
 |---|---|
 | `Install-NeologikEnvironment.ps1` | The onboarding script imports the five Microsoft Graph modules that the script uses at one version, right after the module check and before the first Microsoft Graph command. The version is the version that the PowerShell window already holds, or else the highest installed version that the five modules share. The module check counts Microsoft Graph as missing when the five modules share no installed version 2.0.0 or later, and the onboarding script then installs version 2.40.0. Before this version, a workstation with a newer `Microsoft.Graph.Authentication` beside the other Microsoft Graph modules at 2.40.0 stopped the run at the check of the roles, with the message "Assembly with same name is already loaded" |
 | `Upgrade-TeamsAppInstallations.ps1` | Version v0.2.5. The Teams upgrade script imports its three Microsoft Graph modules at one version in the same way. When the three modules share no installed version, the Teams upgrade script installs version 2.40.0 of each module that lacks that version |
+| `Grant-NeologikAgentAccess.ps1` | When the two Microsoft Graph modules share no installed version, the grants script installs version 2.40.0 of each module that lacks that version, checks the signatures and loads both modules at 2.40.0. Before this version, the grants script stopped with ACTION REQUIRED and an install command |
+| `docs/GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md` | The guide describes how the grants script chooses the version of the Microsoft Graph modules |
 | `Install-NeologikEnvironment.ps1` and `Grant-NeologikAgentAccess.ps1` | The version of the onboarding kit is v5.2.6 |
 
 ## Version 5.2.5
