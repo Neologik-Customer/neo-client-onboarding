@@ -27,6 +27,8 @@ The person who runs the script needs both of these roles. The script checks both
 | **Owner** | On the Azure subscription | The script assigns Azure roles. Contributor is not enough |
 | **Global Administrator** | In the Microsoft Entra tenant | The script creates application registrations, grants Microsoft Graph permissions and assigns a directory role |
 
+The account can hold Global Administrator directly or through a role-assignable group. With Privileged Identity Management, activate the role before the run, for longer than the run takes.
+
 Multi factor authentication must be turned on for the account. Azure requires it for every change the script makes.
 
 ## What you need before you start

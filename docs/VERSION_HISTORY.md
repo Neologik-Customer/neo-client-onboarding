@@ -76,7 +76,7 @@ The table shows the version that each script reports.
 
 **Date**: 2026-11-23
 
-This version is on the line of Neologik Platform v5.2. The onboarding script and the Teams upgrade script run on a workstation that holds Microsoft Graph PowerShell modules of more than one version.
+This version is on the line of Neologik Platform v5.2. The onboarding script and the Teams upgrade script run on a workstation that holds Microsoft Graph PowerShell modules of more than one version. The onboarding script also runs in a tenant whose Conditional Access policy refuses the Microsoft Graph token from the Azure session, and for an account that holds Global Administrator through a role-assignable group.
 
 | Item | Change |
 |---|---|
@@ -84,6 +84,9 @@ This version is on the line of Neologik Platform v5.2. The onboarding script and
 | `Upgrade-TeamsAppInstallations.ps1` | Version v0.2.5. The Teams upgrade script imports its three Microsoft Graph modules at one version in the same way. When the three modules share no installed version, the Teams upgrade script installs version 2.40.0 of each module that lacks that version |
 | `Grant-NeologikAgentAccess.ps1` | When the two Microsoft Graph modules share no installed version, the grants script installs version 2.40.0 of each module that lacks that version, checks the signatures and loads both modules at 2.40.0. Before this version, the grants script stopped with ACTION REQUIRED and an install command |
 | `docs/GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md` | The guide describes how the grants script chooses the version of the Microsoft Graph modules |
+| `Install-NeologikEnvironment.ps1` | After the sign-in to Microsoft Graph, the onboarding script reads the signed-in user once. When Microsoft Graph refuses the token, the onboarding script ends the session and makes the interactive sign-in. Before this version, a Conditional Access policy on the network location, applied by Continuous Access Evaluation, refused the token that the onboarding script took from the Azure session, and every later Microsoft Graph request failed with 401 |
+| `Install-NeologikEnvironment.ps1` | The check of the Global Administrator role counts a role that the account holds through a role-assignable group. The check reads the directory roles of the account, direct and through groups, and then the active role assignments of Privileged Identity Management. Before this version, the check read only the roles that the account holds directly, and stopped the run of an account that holds Global Administrator through a group |
+| `docs/FULL-REFERENCE.md`, `docs/QUICK-REFERENCE.md` and `docs/TECHNICAL-REFERENCE.md` | The documents describe the check of the Microsoft Graph session and the check of the Global Administrator role |
 | `Install-NeologikEnvironment.ps1` and `Grant-NeologikAgentAccess.ps1` | The version of the onboarding kit is v5.2.6 |
 
 ## Version 5.2.5

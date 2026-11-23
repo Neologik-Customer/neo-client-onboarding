@@ -77,6 +77,8 @@ The onboarding script tries three methods, in this order:
 2. The onboarding script requests a Microsoft Graph token from the Azure session. The administrator sees no second sign-in.
 3. The onboarding script makes an interactive sign-in with the command `Connect-MgGraph`.
 
+After the sign-in, the onboarding script reads the signed-in user once. Microsoft Graph can refuse a token after the sign-in, for example when Continuous Access Evaluation applies a Conditional Access policy on the network location. When Microsoft Graph refuses the token, the onboarding script ends the session and makes the interactive sign-in. An unattended run stops instead, because the run cannot open a browser.
+
 The onboarding script uses the sign-in to Microsoft Graph for eight kinds of write:
 
 - the security groups
@@ -108,7 +110,7 @@ A permission scope works only while the administrator is signed in. With a permi
 
 ### The check of the roles
 
-Before the onboarding script creates anything, the onboarding script checks two roles of the account: Owner on the subscription and Global Administrator in the tenant. The onboarding script stops when either role is missing. The onboarding script also stops when the Owner role has a condition, because the Owner role must allow the assignment of all roles.
+Before the onboarding script creates anything, the onboarding script checks two roles of the account: Owner on the subscription and Global Administrator in the tenant. The check counts a Global Administrator role that the account holds directly or through a role-assignable group. The onboarding script reads the directory roles of the account, direct and through groups, and the active role assignments of Privileged Identity Management. The onboarding script stops when either role is missing. The onboarding script also stops when the Owner role has a condition, because the Owner role must allow the assignment of all roles.
 
 Sometimes the onboarding script cannot make the check for Global Administrator. An interactive run then reports the fact and asks whether to continue. An unattended run stops.
 

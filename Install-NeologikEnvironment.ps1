@@ -321,6 +321,21 @@ $script:GraphModules = @(
     'Microsoft.Graph.Applications'
 )
 
+# The delegated permissions of the interactive sign-in to Microsoft Graph.
+$script:GraphSignInScopes = @(
+    'User.ReadWrite.All',
+    'User.Invite.All',
+    'Group.ReadWrite.All',
+    'Application.ReadWrite.All',
+    'Directory.ReadWrite.All',
+    'RoleManagement.ReadWrite.Directory',
+    'AppRoleAssignment.ReadWrite.All',
+    'AgentIdentityBlueprint.Create',
+    'AgentIdentityBlueprint.AddRemoveCreds.All',
+    'AgentIdentityBlueprintPrincipal.Create',
+    'AgentIdentityBlueprintPrincipal.ReadWrite.All'
+)
+
 # The PowerShell modules that the script requires. InstallVersion is the exact version
 # that the script installs when the module is missing. Modules names the modules that
 # must share one installed version, at or above MinVersion.
@@ -1513,6 +1528,59 @@ function Get-ArmTokenMfaClaimStatus {
     }
 }
 
+function Test-NeologikGraphSession {
+    <#
+    .SYNOPSIS
+        Returns $true when Microsoft Graph accepts the token of the open Microsoft Graph session.
+        The function reads the id of the signed-in user once.
+    #>
+    [CmdletBinding()]
+    param()
+
+    try {
+        $null = Invoke-MgGraphRequest -Method GET -Uri "v1.0/me?`$select=id" -ErrorAction Stop
+        return $true
+    }
+    catch {
+        Write-Log "Microsoft Graph refused the token of the Microsoft Graph session: $($_.Exception.Message)" -Level Warning
+        return $false
+    }
+}
+
+function Confirm-NeologikGraphSession {
+    <#
+    .SYNOPSIS
+        Makes sure that Microsoft Graph accepts the token of the open Microsoft Graph session.
+    .DESCRIPTION
+        Microsoft Graph can refuse a token after the sign-in. Example: Continuous Access Evaluation
+        applies a Conditional Access policy on the network location of the tenant, and asks for a new
+        sign-in. A token taken from the Azure session cannot answer that request. When Microsoft Graph
+        refuses the token, the function ends the session and signs in to Microsoft Graph interactively.
+        An unattended run cannot sign in interactively, so the function stops the run.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$TenantId
+    )
+
+    if (Test-NeologikGraphSession) { return }
+
+    if ($script:NonInteractiveMode) {
+        throw "Microsoft Graph refused the token of the Microsoft Graph session, and an unattended run cannot sign in interactively. Sign in to Microsoft Graph again, then run the script again."
+    }
+
+    Write-Log "Microsoft Graph refused the token. The script now makes an interactive sign-in to Microsoft Graph" -Level Warning
+    Write-Host "`n[i]  A browser window opens for the sign-in to Microsoft Graph.`n" -ForegroundColor Cyan
+    Disconnect-MgGraph -ErrorAction SilentlyContinue | Out-Null
+    Connect-MgGraph -TenantId $TenantId -Scopes $script:GraphSignInScopes -ErrorAction Stop
+
+    if (-not (Test-NeologikGraphSession)) {
+        throw "Microsoft Graph refused the interactive sign-in as well. A Conditional Access policy of the tenant can block Microsoft Graph from this workstation, for example a policy on the network location. Run the script from a network that the policy trusts, or ask an administrator of the tenant to read the Microsoft Entra sign-in log."
+    }
+    Write-Log "Signed in to Microsoft Graph with an interactive sign-in" -Level Success
+}
+
 function Connect-AzureEnvironment {
     <#
     .SYNOPSIS
@@ -1688,12 +1756,14 @@ function Connect-AzureEnvironment {
             catch {
                 Write-Log "Microsoft Graph did not accept the token from the Azure session. Consent may be required. The script now makes an interactive sign-in: $_" -Level Warning
                 Write-Host "`n[i]  A browser window opens for the sign-in to Microsoft Graph.`n" -ForegroundColor Cyan
-                Connect-MgGraph -TenantId $script:ConfigData['TenantId'] `
-                    -Scopes "User.ReadWrite.All", "User.Invite.All", "Group.ReadWrite.All", "Application.ReadWrite.All", "Directory.ReadWrite.All", "RoleManagement.ReadWrite.Directory", "AppRoleAssignment.ReadWrite.All", "AgentIdentityBlueprint.Create", "AgentIdentityBlueprint.AddRemoveCreds.All", "AgentIdentityBlueprintPrincipal.Create", "AgentIdentityBlueprintPrincipal.ReadWrite.All" `
-                    -ErrorAction Stop
+                Connect-MgGraph -TenantId $script:ConfigData['TenantId'] -Scopes $script:GraphSignInScopes -ErrorAction Stop
                 Write-Log "Signed in to Microsoft Graph with an interactive sign-in" -Level Success
             }
         }
+
+        # Microsoft Graph can refuse the token of the session after the sign-in. The function signs in
+        # to Microsoft Graph interactively when Microsoft Graph refuses the token.
+        Confirm-NeologikGraphSession -TenantId $script:ConfigData['TenantId']
 
         # Find the id of the signed-in user. The id works for a member and for a guest
         # The account comes from the Azure session
@@ -1734,6 +1804,33 @@ function Connect-AzureEnvironment {
     catch {
         Write-Log "The sign-in to Azure failed: $_" -Level Error
         throw
+    }
+}
+
+function Test-NeologikActiveRoleAssignment {
+    <#
+    .SYNOPSIS
+        Returns $true when Microsoft Entra ID lists an active assignment of the directory role for the
+        signed-in user, for the whole directory, held directly or through a group.
+    .DESCRIPTION
+        The function reads the active role assignments of Privileged Identity Management. The read
+        needs Microsoft Entra ID P2 or Microsoft Entra ID Governance. The function returns $false when
+        the read fails, and the caller then relies on the membership read alone.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$RoleDefinitionId
+    )
+
+    try {
+        $me = Invoke-MgGraphRequest -Method GET -Uri "v1.0/me?`$select=id" -ErrorAction Stop
+        $instances = Invoke-MgGraphRequest -Method GET -Uri "v1.0/roleManagement/directory/roleAssignmentScheduleInstances?`$filter=principalId eq '$($me.id)'" -ErrorAction Stop
+        return [bool](@($instances.value) | Where-Object { $_.roleDefinitionId -eq $RoleDefinitionId -and $_.directoryScopeId -eq '/' })
+    }
+    catch {
+        Write-Log "The script could not read the active role assignments of the user: $($_.Exception.Message)" -Level Info
+        return $false
     }
 }
 
@@ -1809,10 +1906,14 @@ function Test-RequiredPermissions {
         try {
             # Read the membership with a Microsoft Graph request on the open session,
             # for the same reason. The signed-in user can read the directory roles of the signed-in user
-            # without an activated role.
+            # without an activated role. transitiveMemberOf lists a role that the user holds directly and
+            # a role that the user holds through a role-assignable group. memberOf lists only the first.
             $gaRoleTemplateId = '62e90394-69f5-4237-9190-012177145e10'  # Global Administrator. Microsoft publishes the id of the role template
-            $memberOf = Invoke-MgGraphRequest -Method GET -Uri "v1.0/me/memberOf/microsoft.graph.directoryRole?`$select=roleTemplateId" -ErrorAction Stop
+            $memberOf = Invoke-MgGraphRequest -Method GET -Uri "v1.0/me/transitiveMemberOf/microsoft.graph.directoryRole?`$select=roleTemplateId" -ErrorAction Stop
             $isGlobalAdmin = [bool]($memberOf.value | Where-Object { $_.roleTemplateId -eq $gaRoleTemplateId })
+            if (-not $isGlobalAdmin) {
+                $isGlobalAdmin = Test-NeologikActiveRoleAssignment -RoleDefinitionId $gaRoleTemplateId
+            }
         }
         catch {
             # The script could not make the check. The script does not know whether the user holds the role.
