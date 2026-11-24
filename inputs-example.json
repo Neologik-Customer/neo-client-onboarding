@@ -20,6 +20,8 @@
   "solutionName": "",
   "solutionShortName": "",
   "resourceGroupName": "",
+  "_createStorageAndKeyVault_note": "true (the default) creates the storage account and the Key Vault, stores the client secret in the Key Vault and uploads the configuration file and the log. false creates neither and uploads no file: the script writes the client secret of the deployment identity to NeologikDeploymentSecret-<short name>.json beside the script, and you send that file, the configuration file and the log to Neologik by your organisation's secure method. The deployment by Neologik creates the Key Vault. With false, storageAccountName is not read.",
+  "createStorageAndKeyVault": true,
   "keyVaultName": "",
   "storageAccountName": "",
   "scriptRunnerIdentityName": "",

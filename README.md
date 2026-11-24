@@ -210,6 +210,7 @@ Each question shows a default value or an example. Press Enter to accept a defau
 | Azure Region for Document Analysis | The Azure region for document analysis that you agreed with Neologik. The question lists the regions that offer document analysis | The Azure region of the environment, when that region is on the list. Otherwise none |
 | Environment Index Number | A number from 01 to 99. The number separates two environments of the same type | `01` |
 | Resource Group Name, Key Vault Name, Deployment Storage Account Name, Script Runner Managed Identity Name, SQL Managed Identity Name, Agent Registration Identity Name, System Task Managed Identity Name | Press Enter to accept each standard name. Type another name when you prefer a name of your choice | The standard name, shown on screen |
+| Create the storage account and the Key Vault? | The onboarding script asks this question after the Resource Group Name. `Y` to let the onboarding script create both, store the client secret in the Key Vault, and upload the configuration file and the log to the storage account. `N` when your organisation sends these files to Neologik by its own secure method. The onboarding script then creates neither, uploads no file, asks no Deployment Storage Account Name, and writes the client secret to a file in the folder of the onboarding kit. The deployment by Neologik creates the Key Vault | `Y` |
 | Apply Azure resource tags to created resources? | `true` to tag each resource that the onboarding script creates. The tags are Vendor, ApplicationName, ManagedBy, Environment, Solution and DeploymentDate. Choose `true` when an Azure Policy in your subscription refuses a resource without tags | `true` |
 | Custom resource tags | Further tags, written as `key=value` pairs separated by commas. Press Enter for no custom tags. A custom tag replaces a standard tag of the same name | None |
 | Invite Neologik guest users into this tenant? | `Y` to invite the accounts in `NeologikGuestUsers.txt`. The onboarding script shows the accounts first. You can then add further addresses, one on each line. `N` when you create accounts for Neologik support staff in your own tenant | `Y` |
@@ -251,8 +252,8 @@ With organisation code `abc`, a `dev` environment in `uksouth` and index `01`, t
 | Object | Name |
 |---|---|
 | Resource group | `rg-neo-abcdev-uks-01` |
-| Key Vault | `kvabcdev01` |
-| Storage account | `stneodeployabcdevuks01` |
+| Key Vault | `kvabcdev01`. After the answer `N` to "Create the storage account and the Key Vault?", the deployment by Neologik creates the Key Vault |
+| Storage account | `stneodeployabcdevuks01`. No storage account after the answer `N` to "Create the storage account and the Key Vault?" |
 | Security groups | `Neologik User Group - abcdev01`<br>`Neologik NCE Contributors - abcdev01`<br>`Neologik NCE Admins - abcdev01`<br>`Neologik Admin User Group - abcdev01` |
 | Deployment identity | `Neologik GitHub Service Connection - abcdev01` |
 | Platform Sign-in application | `Neologik Platform Sign-in - abcdev01` |
@@ -263,16 +264,19 @@ With organisation code `abc`, a `dev` environment in `uksouth` and index `01`, t
 
 ## After the onboarding script completes
 
-The completion summary lists each object that the onboarding script created. The onboarding script writes two files to the folder of the onboarding kit.
+The completion summary lists each object that the onboarding script created. The onboarding script writes two files to the folder of the onboarding kit. After the answer `N` to "Create the storage account and the Key Vault?", the onboarding script writes a third file.
 
 | File | Content |
 |---|---|
 | `Neologik_<org><index>_Configuration_<timestamp>.json` | The configuration that Neologik needs for the deployment: names, ids and the addresses of the accounts invited or added. The configuration file contains no secret |
 | `NeologikOnboarding_<timestamp>.log` | The log of the run |
+| `NeologikDeploymentSecret-<short name>.json` | Only after the answer `N`: the client id, the client secret, the subscription id and the tenant id of the deployment identity. Only the signed-in user can read the file |
 
 ### 1. Confirm that Neologik has the configuration file
 
 The onboarding script uploads the configuration file to the deployment storage account. Neologik reads the configuration file from the deployment storage account.
+
+After the answer `N` to "Create the storage account and the Key Vault?", send the configuration file, the log and the file `NeologikDeploymentSecret-<short name>.json` to Neologik by your organisation's secure method. Then delete the file `NeologikDeploymentSecret-<short name>.json`, which holds a password.
 
 When the completion summary reports that the upload failed, upload the configuration file in the Azure portal: open the deployment storage account, then **Containers**, then `json`, then **Upload**. Keep the log file as the record of the run.
 
@@ -303,6 +307,8 @@ The environment needs a TLS certificate for the host name. Neologik provides the
 The Key Vault uses the password for the import only and does not store the password. Do not send the `.pfx` file or the password to Neologik.
 
 Neologik then copies the certificate, private key included, from the Key Vault of the environment into Neologik's central Key Vault. Each deployment of the ingress reads the certificate from Neologik's central Key Vault. Azure role-based access control protects Neologik's central Key Vault.
+
+After the answer `N` to "Create the storage account and the Key Vault?", no Key Vault and no storage account exist at onboarding. Send the `.pfx` file to Neologik by your organisation's secure method, and send the password of the `.pfx` file separately from the `.pfx` file.
 
 When you cannot produce a `.pfx` file, upload three files to the container `certificate` of the deployment storage account:
 
