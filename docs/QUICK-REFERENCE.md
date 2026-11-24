@@ -16,6 +16,8 @@ You run the script once. It prepares your Azure subscription and your Microsoft 
 
 At the end it writes a configuration file and a log, and uploads both to the storage account so that Neologik can read them.
 
+The question "Create the storage account and the Key Vault?" lets your organisation skip both resources. With the answer `N`, the script uploads no file and writes the client secret of the deployment identity to a file. You then send the configuration file, the log and the client secret file to Neologik by your organisation's secure method. The deployment by Neologik creates the Key Vault.
+
 The script creates nothing until you have accepted the terms, signed in, and confirmed the configuration summary.
 
 ## Who can run the script

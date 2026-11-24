@@ -42,6 +42,8 @@ secrets/
 *.backup
 *~
 NeologikCheckpoint.json
+# The client secret file that the onboarding script writes after the answer N to the storage and Key Vault question
+NeologikDeploymentSecret-*.json
 
 # Files written by Grant-NeologikAgentAccess.ps1
 Neologik_AgentAccess_*.json
