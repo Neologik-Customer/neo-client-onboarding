@@ -51,7 +51,8 @@ The onboarding kit includes each script in full. Approvers can read each script 
 | Platform operator | A person who works in the Neologik Admin Tool. A platform operator is a member of the group `Neologik NCE Contributors - <short name>` or the group `Neologik NCE Admins - <short name>` |
 | Short name | The organisation code, the environment type and the environment index, joined together. An example is `abcprd01`. The short name is part of the name of each object that the onboarding script creates |
 | Onboarding script | `Install-NeologikEnvironment.ps1` |
-| Grants script | `Grant-NeologikAgentAccess.ps1` |
+| Administrator tools | The repository [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools). The administrator tools are the scripts and guides for the tasks that follow onboarding |
+| Grants script | `Grant-NeologikAgentAccess.ps1`, in the administrator tools |
 | Platform Sign-in application | The application registration that signs your users in to the Neologik Admin Tool and to Apps |
 | Agent identity blueprint | The Microsoft Entra Agent ID object that is the parent of each agent identity and each agent user account. The onboarding script creates the agent identity blueprint |
 
@@ -59,14 +60,21 @@ The onboarding kit includes each script in full. Approvers can read each script 
 
 ### Scripts
 
+The onboarding kit holds one script.
+
 | Script | When an administrator runs the script | What the script does | Guide |
 |---|---|---|---|
 | `Install-NeologikEnvironment.ps1` | Once, before Neologik deploys the environment | Creates the Azure resources, the security groups, the deployment identity, the Platform Sign-in application and the agent identity blueprint | This document, [QUICK-REFERENCE.md](docs/QUICK-REFERENCE.md), [TECHNICAL-REFERENCE.md](docs/TECHNICAL-REFERENCE.md) and [FULL-REFERENCE.md](docs/FULL-REFERENCE.md) |
-| `Grant-NeologikAgentAccess.ps1` | When an agent or an App is to work unattended in Microsoft 365, and again whenever either grants file changes | Applies the grants that the agent grants file and the mailbox grants file list: the grants to agent users and the mailbox grants of the email channels | [GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md](docs/GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md) |
-| `Export-NeologikCertificate.ps1` | When you prepare your TLS certificate | Builds a PFX file on the workstation. Contacts no service | [PFX-CERT-GUIDE.md](docs/PFX-CERT-GUIDE.md) |
+
+The scripts for the tasks that follow onboarding are in the administrator tools repository, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools). Download the administrator tools when a task below applies.
+
+| Script in the administrator tools | When an administrator runs the script | What the script does | Guide |
+|---|---|---|---|
+| `Grant-NeologikAgentAccess.ps1` | When an agent or an App is to work unattended in Microsoft 365, and again whenever either grants file changes | Applies the grants that the agent grants file and the mailbox grants file list: the grants to agent users and the mailbox grants of the email channels | [GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md](https://github.com/Neologik-Customer/neo-client-admin-tools/blob/main/docs/GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md) |
+| `Export-NeologikCertificate.ps1` | When you prepare your TLS certificate | Builds a PFX file on the workstation. Contacts no service | [PFX-CERT-GUIDE.md](https://github.com/Neologik-Customer/neo-client-admin-tools/blob/main/docs/PFX-CERT-GUIDE.md) |
 | `Register-NeologikResourceProviders.ps1` | When the onboarding script reports that an Azure resource provider is still registering | Confirms the Azure resource provider registrations on the subscription | [TECHNICAL-REFERENCE.md](docs/TECHNICAL-REFERENCE.md#resource-provider-registration) |
-| `Upgrade-TeamsAppInstallations.ps1` | After Neologik sends you a new version of the Teams app package | Upgrades the Neologik Teams app that each user has installed, to the latest version in your Teams app catalogue | [TEAMS-APP-UPGRADE-GUIDE.md](docs/TEAMS-APP-UPGRADE-GUIDE.md) |
-| `Remove-NeologikDirectoryObjects.ps1` | Only when you remove the Neologik Platform, at step 7 of the uninstall guide | Deletes the directory objects of one environment from your Microsoft Entra tenant, after you confirm the list | [UNINSTALL-GUIDE.md](docs/UNINSTALL-GUIDE.md) |
+| `Upgrade-TeamsAppInstallations.ps1` | After Neologik sends you a new version of the Teams app package | Upgrades the Neologik Teams app that each user has installed, to the latest version in your Teams app catalogue | [TEAMS-APP-UPGRADE-GUIDE.md](https://github.com/Neologik-Customer/neo-client-admin-tools/blob/main/docs/TEAMS-APP-UPGRADE-GUIDE.md) |
+| `Remove-NeologikDirectoryObjects.ps1` | Only when you remove the Neologik Platform, at step 7 of the uninstall guide | Deletes the directory objects of one environment from your Microsoft Entra tenant, after you confirm the list | [UNINSTALL-GUIDE.md](https://github.com/Neologik-Customer/neo-client-admin-tools/blob/main/docs/UNINSTALL-GUIDE.md) |
 
 ### Documents
 
@@ -81,14 +89,11 @@ This document is in the root of the onboarding kit. Every other document is in t
 | [FULL-REFERENCE.md](docs/FULL-REFERENCE.md) | For Approvers. Each change that the onboarding script makes and each permission that the onboarding script grants |
 | [secure-overview.md](docs/secure-overview.md) | For Approvers. A summary on one page of the access that the onboarding script grants |
 | [CREATE-SP-GUIDE.md](docs/CREATE-SP-GUIDE.md) | How to create the deployment service principal yourself. The onboarding script otherwise creates the deployment service principal |
-| [PFX-CERT-GUIDE.md](docs/PFX-CERT-GUIDE.md) | How to prepare your own TLS certificate, only when your organisation's policy requires your own certificate. Neologik provides the certificate otherwise |
 | [FINISHING-STEPS-GUIDE.md](docs/FINISHING-STEPS-GUIDE.md) | The steps that follow the deployment by Neologik |
-| [AGENT-ACCOUNT-ACCESS-GUIDE.md](docs/AGENT-ACCOUNT-ACCESS-GUIDE.md) | How to give an agent account access to a mailbox, a site or a team |
-| [GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md](docs/GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md) | What the grants script, `Grant-NeologikAgentAccess.ps1`, applies |
-| [TEAMS-APP-UPGRADE-GUIDE.md](docs/TEAMS-APP-UPGRADE-GUIDE.md) | How to upgrade the Teams app for your users |
-| [UNINSTALL-GUIDE.md](docs/UNINSTALL-GUIDE.md) | How to remove the Neologik Platform completely from your Azure subscription and your Microsoft Entra tenant |
 | [TECHNICAL-REFERENCE.md](docs/TECHNICAL-REFERENCE.md) | The onboarding script in detail: parameters, names, steps and output files |
 | [ANALYTICS-REPORTING-GUIDE.md](docs/ANALYTICS-REPORTING-GUIDE.md) | For Approvers. What the environment reports to Neologik, what the environment never reports, how long Neologik keeps the statistics and how to withdraw |
+
+The guides for the tasks that follow onboarding are in the administrator tools repository, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools): your own TLS certificate, agent account access, the grants script, the Teams app upgrade and the uninstall.
 
 ### Supporting files
 
@@ -97,7 +102,6 @@ This document is in the root of the onboarding kit. Every other document is in t
 | `NeologikGuestUsers.txt` | The list of Neologik support accounts. The onboarding script asks whether to invite these accounts as guests. Read the list before you run the onboarding script |
 | `resource-providers.txt` | The list of Azure resource providers and preview features that the Neologik Platform requires |
 | `inputs-example.json` | A template for the answer file, `inputs.json`. Without an answer file, the onboarding script asks each question |
-| `cert\` | The folder where `Export-NeologikCertificate.ps1` looks for your certificate files |
 | `docs\` | The folder that holds every document except this one |
 | `LICENSE` | The licence for the onboarding kit |
 
@@ -278,7 +282,7 @@ When the completion summary reports that the upload failed, upload the configura
 
 ### 2. Confirm the resource provider registrations
 
-The onboarding script reports each resource provider registration that is not yet complete. The report appears before the completion summary. When the onboarding script reports a registration, run this command before the deployment:
+The onboarding script reports each resource provider registration that is not yet complete. The report appears before the completion summary. When the onboarding script reports a registration, run this command from the folder of the administrator tools, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools), before the deployment:
 
 ```powershell
 .\Register-NeologikResourceProviders.ps1
@@ -292,7 +296,7 @@ The environment needs a TLS certificate for the host name. Neologik provides the
 
 **Your own certificate, only when your organisation's policy requires it.** Import the certificate into the Key Vault of the environment:
 
-1. Prepare a `.pfx` file for the host name of the environment, as described in [PFX-CERT-GUIDE.md](docs/PFX-CERT-GUIDE.md).
+1. Prepare a `.pfx` file for the host name of the environment, as described in [PFX-CERT-GUIDE.md](https://github.com/Neologik-Customer/neo-client-admin-tools/blob/main/docs/PFX-CERT-GUIDE.md) in the administrator tools.
 2. In the Azure portal, open the Key Vault that the completion summary names.
 3. Select **Certificates**, then **Generate/Import**.
 4. Select **Import**.
