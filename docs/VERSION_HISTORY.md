@@ -77,7 +77,7 @@ The table shows the version that each script reports.
 
 **Date**: 2026-11-24
 
-This version is on the line of Neologik Platform v5.2. The onboarding script asks whether to create the storage account and the Key Vault. An organisation that sends the files to Neologik by its own secure method answers N.
+This version is on the line of Neologik Platform v5.2. The onboarding script asks whether to create the storage account and the Key Vault. An organisation that sends the files to Neologik by its own secure method answers N. A failed read now stops the onboarding script with the error of Azure or Microsoft Graph.
 
 | Item | Change |
 |---|---|
@@ -85,6 +85,8 @@ This version is on the line of Neologik Platform v5.2. The onboarding script ask
 | `Install-NeologikEnvironment.ps1` | With N, the onboarding script creates no storage account and no Key Vault, and uploads no file. The onboarding script writes the client secret of the deployment identity to the file `NeologikDeploymentSecret-<short name>.json` in the folder of the onboarding kit. Only the signed-in user can read the file. The onboarding script creates no client secret of the Platform Sign-in application: the deployment by Neologik creates that client secret and the Key Vault. The completion summary names the files to send to Neologik |
 | `inputs-example.json` | The example answer file holds the key `createStorageAndKeyVault` |
 | `README.md`, `docs/FULL-REFERENCE.md`, `docs/QUICK-REFERENCE.md` and `docs/TECHNICAL-REFERENCE.md` | The documents describe the question and the run without the storage account and the Key Vault |
+| `Install-NeologikEnvironment.ps1` | When the onboarding script cannot read role assignments, the message shows Azure's own error. The message names the Owner role only when Azure reports a missing permission. When Azure asks for a new sign-in, the message says so. A Conditional Access policy on the network location is one cause. The message points to the `Connect-AzAccount` command in Azure's error. Before this version, every failed read showed "The Owner role on the subscription is required" |
+| `Install-NeologikEnvironment.ps1` | A failed Microsoft Graph read before a create now stops the onboarding script with the error of Microsoft Graph. The rule covers the reads of a security group, an application registration, a service principal, the owners and group assignments of an application, and a directory role. Before this version, a failed read counted as "not found", and the onboarding script could create a second security group or a second application registration with the same name. When two security groups share a name, the onboarding script stops and names the id of each |
 | `Install-NeologikEnvironment.ps1` and `Grant-NeologikAgentAccess.ps1` | The version of the onboarding kit is v5.2.7 |
 
 ## Version 5.2.6

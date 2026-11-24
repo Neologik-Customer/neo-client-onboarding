@@ -339,6 +339,7 @@ The onboarding script makes these changes:
 - The onboarding script never prints the value of a secret. The onboarding script never writes the value of a secret to the log, to the configuration file or to the checkpoint.
 - The onboarding script never runs a downloaded PowerShell installer and never imports a downloaded module before the signature of the file passes the check.
 - The onboarding script never deletes a directory object, an Azure resource, a role assignment or a credential.
+- The onboarding script never creates a security group or an application registration when Microsoft Graph cannot confirm that none with that name exists.
 
 ## What the log records
 

@@ -2378,10 +2378,10 @@ function New-NeologikSecurityGroups {
 
             # Look for the security group under the standard name, then under each other recognised name. The script
             # renames a security group found under another recognised name. The group keeps the id and the members.
-            $existingGroup = Get-MgGroup -Filter "displayName eq '$($groupDef.Name)'" -ErrorAction SilentlyContinue
+            $existingGroup = Find-NeologikGroupByName -Name $groupDef.Name
             if (-not $existingGroup -and $groupDef.PreviousNames) {
                 foreach ($previousName in $groupDef.PreviousNames) {
-                    $existingGroup = Get-MgGroup -Filter "displayName eq '$previousName'" -ErrorAction SilentlyContinue
+                    $existingGroup = Find-NeologikGroupByName -Name $previousName
                     if ($existingGroup) {
                         Write-Log "Renaming the security group '$previousName' to '$($groupDef.Name)'. The script changes the display name only. The object id stays the same" -Level Info
                         Update-MgGroup -GroupId $existingGroup.Id -DisplayName $groupDef.Name -Description $groupDef.Description -ErrorAction Stop
@@ -2529,10 +2529,7 @@ function Set-NeologikRoleAssignments {
                 -ErrorAction Stop
         }
         catch {
-            Write-Log "ERROR: the script cannot read the role assignments, because a permission is missing" -Level Error
-            Write-Host "`n[X] INSUFFICIENT PERMISSIONS" -ForegroundColor Red
-            Write-Host "The script cannot read the role assignments. The Owner role on the subscription is required." -ForegroundColor Yellow
-            throw "Insufficient permissions: Cannot verify role assignments"
+            Stop-NeologikRoleReadFailure -ErrorRecord $_ -What "the role assignments of $($adminGroup.Name)"
         }
 
         # The Admin User Group receives no role on the subscription. A member administers the cluster
@@ -2646,7 +2643,7 @@ function New-NeologikAppRegistration {
         }
 
         # Look for the application registration
-        $existingApp = Get-MgApplication -Filter "displayName eq '$appName'" -ErrorAction SilentlyContinue
+        $existingApp = Get-MgApplication -Filter "displayName eq '$appName'" -ErrorAction Stop
 
         if ($existingApp) {
             Write-Log "Application registration '$appName' already exists, client id $($existingApp.AppId)" -Level Info
@@ -2665,7 +2662,7 @@ function New-NeologikAppRegistration {
         }
 
         # Create the service principal when the service principal is absent
-        $sp = Get-MgServicePrincipal -Filter "appId eq '$($app.AppId)'" -ErrorAction SilentlyContinue
+        $sp = Get-MgServicePrincipal -Filter "appId eq '$($app.AppId)'" -ErrorAction Stop
 
         if (-not $sp) {
             Write-Log "Creating the service principal of the application registration..." -Level Info
@@ -2756,7 +2753,7 @@ function Get-NeologikExistingAppRegistration {
         # belongs to another tenant, or when the permissions of the session do not allow the read.
         $appObjectId = $null
         try {
-            $app = Get-MgApplication -Filter "appId eq '$($sp.AppId)'" -ErrorAction SilentlyContinue
+            $app = Get-MgApplication -Filter "appId eq '$($sp.AppId)'" -ErrorAction Stop
             if ($app) { $appObjectId = $app.Id }
         }
         catch {
@@ -3072,10 +3069,7 @@ function Set-NeologikConditionedRole {
             -ErrorAction Stop | Where-Object { $_.Scope -eq $scope })
     }
     catch {
-        Write-Log "ERROR: the script cannot read the role assignment $roleName, because a permission is missing" -Level Error
-        Write-Host "`n[X] INSUFFICIENT PERMISSIONS" -ForegroundColor Red
-        Write-Host "The script cannot read the role assignments. The Owner role on the subscription is required." -ForegroundColor Yellow
-        throw "Insufficient permissions: Cannot verify role assignments"
+        Stop-NeologikRoleReadFailure -ErrorRecord $_ -What "the role assignment $roleName"
     }
 
     $limited = @($assignments | Where-Object { (([string]$_.Condition) -replace '\s', '').ToLowerInvariant() -eq $wanted })
@@ -3328,10 +3322,7 @@ function Set-AppRegistrationRoles {
                 $existingAssignment = Test-NeologikRoleAssigned -ObjectId $ServicePrincipalId -RoleName $roleName -Scope "/subscriptions/$SubscriptionId" -ErrorAction Stop
             }
             catch {
-                Write-Log "ERROR: the script cannot read the role assignment $roleName, because a permission is missing" -Level Error
-                Write-Host "`n[X] INSUFFICIENT PERMISSIONS" -ForegroundColor Red
-                Write-Host "The script cannot read the role assignments. The Owner role on the subscription is required." -ForegroundColor Yellow
-                throw "Insufficient permissions: Cannot verify role assignments"
+                Stop-NeologikRoleReadFailure -ErrorRecord $_ -What "the role assignment $roleName of the deployment identity"
             }
 
             if ($existingAssignment) {
@@ -3562,14 +3553,14 @@ function New-NeologikNceAuthApp {
             Write-Log "Application registration created, client id $($app.AppId)" -Level Success
         }
 
-        $sp = Get-MgServicePrincipal -Filter "appId eq '$($app.AppId)'" -ErrorAction SilentlyContinue
+        $sp = Get-MgServicePrincipal -Filter "appId eq '$($app.AppId)'" -ErrorAction Stop
         if (-not $sp) {
             $sp = New-MgServicePrincipal -AppId $app.AppId -ErrorAction Stop
             Write-Log "Service principal created" -Level Success
         }
 
         # Make the deployment identity an owner of the application.
-        $owners = Get-MgApplicationOwner -ApplicationId $app.Id -ErrorAction SilentlyContinue
+        $owners = Get-MgApplicationOwner -ApplicationId $app.Id -ErrorAction Stop
         if ($owners -and ($owners.Id -contains $DeploySpObjectId)) {
             Write-Log "The deployment identity is already an owner of the Platform Sign-in application" -Level Info
         }
@@ -3582,7 +3573,7 @@ function New-NeologikNceAuthApp {
 
         # Make the deployment identity an owner of the service principal too. Ownership
         # of an application does not include the service principal of the application.
-        $spOwners = Get-MgServicePrincipalOwner -ServicePrincipalId $sp.Id -ErrorAction SilentlyContinue
+        $spOwners = Get-MgServicePrincipalOwner -ServicePrincipalId $sp.Id -ErrorAction Stop
         if ($spOwners -and ($spOwners.Id -contains $DeploySpObjectId)) {
             Write-Log "The deployment identity is already an owner of the service principal of the Platform Sign-in application" -Level Info
         }
@@ -3625,7 +3616,7 @@ function New-NeologikNceAuthApp {
                 Write-Log "Warning: no security group matches '$rolePattern'. The script made no group assignment for this name. A Global Administrator must assign the security group in the Microsoft Entra admin centre, under Enterprise applications, Users and groups." -Level Warning
                 continue
             }
-            $alreadyAssigned = Get-MgGroupAppRoleAssignment -GroupId $roleGroup.Id -ErrorAction SilentlyContinue |
+            $alreadyAssigned = Get-MgGroupAppRoleAssignment -GroupId $roleGroup.Id -ErrorAction Stop |
                 Where-Object { $_.ResourceId -eq $sp.Id }
             if ($alreadyAssigned) {
                 Write-Log "Security group '$($roleGroup.Name)' is already assigned to the Platform Sign-in application" -Level Info
@@ -3903,6 +3894,79 @@ function Enable-NeologikKeyVaultRbac {
             throw
         }
     }
+}
+
+function Stop-NeologikRoleReadFailure {
+    <#
+    .SYNOPSIS
+        Reports a failed read of role assignments with Azure's own error, then stops the run.
+    .DESCRIPTION
+        The message names the Owner role only when Azure's error is an authorisation failure. When
+        Azure asks for a new sign-in, for example because Continuous Access Evaluation applies a
+        Conditional Access policy on the network location, the message names the sign-in policy. Any
+        other error appears as Azure gives the error.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Management.Automation.ErrorRecord]$ErrorRecord,
+
+        [Parameter(Mandatory = $true)]
+        [string]$What
+    )
+
+    $azureError = [string]$ErrorRecord.Exception.Message
+    Write-Log "ERROR: the script cannot read $What. Azure's error: $azureError" -Level Error
+
+    if ($azureError -match 'InteractionRequired|ClaimsChallenge|claims challenge|insufficient_claims|LocationConditionEvaluationSatisfied') {
+        Write-Host "`n[X] SIGN-IN REQUIRED" -ForegroundColor Red
+        Write-Host "Azure asked for a new sign-in before the script could read $What." -ForegroundColor Yellow
+        Write-Host "A sign-in policy of the tenant refused the token, for example a policy on the network location." -ForegroundColor Yellow
+        Write-Host "Run the Connect-AzAccount command that Azure's error names, or run the script from a network that the policy trusts." -ForegroundColor Yellow
+        Write-Host "Azure's error: $azureError" -ForegroundColor Yellow
+        throw "Sign-in required: Azure refused the token while the script read $What. Azure's error: $azureError"
+    }
+
+    if ($azureError -match 'AuthorizationFailed|does not have authorization|Forbidden|not authorized') {
+        Write-Host "`n[X] INSUFFICIENT PERMISSIONS" -ForegroundColor Red
+        Write-Host "The script cannot read the role assignments. The Owner role on the subscription is required." -ForegroundColor Yellow
+        Write-Host "Azure's error: $azureError" -ForegroundColor Yellow
+        throw "Insufficient permissions: Cannot verify role assignments. Azure's error: $azureError"
+    }
+
+    Write-Host "`n[X] THE SCRIPT CANNOT READ THE ROLE ASSIGNMENTS" -ForegroundColor Red
+    Write-Host "Azure's error: $azureError" -ForegroundColor Yellow
+    throw "The script cannot read $What. Azure's error: $azureError"
+}
+
+function Find-NeologikGroupByName {
+    <#
+    .SYNOPSIS
+        Returns the security group with the display name, or nothing when Microsoft Graph finds no
+        such security group.
+    .DESCRIPTION
+        A failed read stops the run. The script never counts a failed read as "no security group",
+        because the script would then create a second security group with the same name. Two
+        security groups with the same name also stop the run, with the id of each.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Name
+    )
+
+    try {
+        $found = @(Get-MgGroup -Filter "displayName eq '$Name'" -ErrorAction Stop)
+    }
+    catch {
+        throw "The script could not read the security group '$Name' from Microsoft Graph, so the script creates no security group. Run the script again. Microsoft Graph's error: $($_.Exception.Message)"
+    }
+
+    if ($found.Count -gt 1) {
+        throw "Microsoft Entra ID holds $($found.Count) security groups named '$Name', with the ids $(($found | ForEach-Object { $_.Id }) -join ', '). Keep the security group that holds the members, delete the others in the Microsoft Entra admin center, then run the script again."
+    }
+    if ($found.Count -eq 1) { return $found[0] }
+    return $null
 }
 
 function Test-NeologikCreateStorageAndKeyVault {
@@ -4904,7 +4968,7 @@ function New-NeologikManagedIdentities {
             if ($miDef.EntraRole) {
                 Write-Log "Assigning the directory role $($miDef.EntraRole) in Microsoft Entra ID..." -Level Info
                 
-                $entraRole = Get-MgDirectoryRole -Filter "displayName eq '$($miDef.EntraRole)'" -ErrorAction SilentlyContinue
+                $entraRole = Get-MgDirectoryRole -Filter "displayName eq '$($miDef.EntraRole)'" -ErrorAction Stop
                 
                 if (-not $entraRole) {
                     # directoryRoleTemplates accepts no filter. The script therefore lists the templates and finds the
