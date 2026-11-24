@@ -222,7 +222,7 @@ $WarningPreference = 'Continue'
 
 # The version of the onboarding kit. The script records the version on the resource group, in the tag NeologikOnboardingKit.
 # The configuration file records the same version, in the field KitVersion.
-$script:KitVersion = 'v5.2.6'
+$script:KitVersion = 'v5.2.7'
 
 # The version of the onboarding script is the version of the onboarding kit, so the two versions never differ.
 # The script prints the version when a run starts. The configuration file records the version in the field ScriptVersion.
@@ -271,6 +271,9 @@ $script:CompletedSteps = [System.Collections.Generic.List[string]]::new()
 $script:ProviderRegistrations = @{}
 $script:CheckpointFile = Join-Path $PSScriptRoot "NeologikCheckpoint.json"
 $script:CheckpointRegionAbbrev = $null
+# The file that holds the client secret of the deployment identity. The script writes the file only when
+# the administrator answers N to the question about the storage account and the Key Vault.
+$script:SecretFile = $null
 
 # The tags for the resources. The script builds the tags once, after the administrator confirms
 # the configuration. The value is $null before that point, and when the administrator chooses no tags.
@@ -2686,7 +2689,12 @@ function New-NeologikAppRegistration {
         } -ErrorAction Stop
 
         Write-Log "Client secret created. Expiry date: $secretEndDate" -Level Success
-        Write-Host "`n[OK] Client secret created. The script stores the client secret in the Key Vault" -ForegroundColor Green
+        if (Test-NeologikCreateStorageAndKeyVault) {
+            Write-Host "`n[OK] Client secret created. The script stores the client secret in the Key Vault" -ForegroundColor Green
+        }
+        else {
+            Write-Host "`n[OK] Client secret created. The script writes the client secret to a file on this workstation" -ForegroundColor Green
+        }
 
         # Record the deployment identity in the configuration. The function
         # Grant-GraphAppRolePermissions grants the two Microsoft Graph application permissions in a later step.
@@ -3503,7 +3511,12 @@ function New-NeologikNceAuthApp {
         [string]$DeploySpObjectId,
 
         [Parameter(Mandatory = $true)]
-        [string]$KeyVaultName
+        [string]$KeyVaultName,
+
+        # Without the Key Vault, the script creates no client secret. The deployment by Neologik then creates
+        # the client secret and stores the client secret in the Key Vault that the deployment creates.
+        [Parameter(Mandatory = $false)]
+        [switch]$SkipClientSecret
     )
 
     Write-Log "Creating the Platform Sign-in application, for the sign-in to the Neologik Admin Tool and to Apps..." -Level Info
@@ -3584,8 +3597,11 @@ function New-NeologikNceAuthApp {
         # reads. The script creates a client secret only when the application is new, or when the Key Vault holds no client secret.
         # The deployment by Neologik renews a client secret that is close to the expiry date.
         $kvSecretName = "$uniqueName-auth-secret"
-        $existingKvSecret = Get-AzKeyVaultSecret -VaultName $KeyVaultName -Name $kvSecretName -ErrorAction SilentlyContinue
-        if ($existingKvSecret) {
+        $existingKvSecret = if ($SkipClientSecret) { $null } else { Get-AzKeyVaultSecret -VaultName $KeyVaultName -Name $kvSecretName -ErrorAction SilentlyContinue }
+        if ($SkipClientSecret) {
+            Write-Log "The script creates no client secret of the Platform Sign-in application. The deployment by Neologik creates the client secret and stores the client secret in the Key Vault as '$kvSecretName'" -Level Info
+        }
+        elseif ($existingKvSecret) {
             Write-Log "The Key Vault already holds '$kvSecretName'. The script keeps the existing client secret" -Level Info
         }
         else {
@@ -3887,6 +3903,109 @@ function Enable-NeologikKeyVaultRbac {
             throw
         }
     }
+}
+
+function Test-NeologikCreateStorageAndKeyVault {
+    <#
+    .SYNOPSIS
+        Returns $true when the script creates the storage account and the Key Vault.
+    .DESCRIPTION
+        The administrator answers the question "Create the storage account and the Key Vault?",
+        or the answer file holds the key createStorageAndKeyVault. A configuration without the
+        answer, such as the checkpoint of an earlier version of the script, means Y.
+    #>
+    [CmdletBinding()]
+    param()
+
+    return ($script:ConfigData['CreateStorageAndKeyVault'] -ne $false)
+}
+
+function Write-NeologikSecretFile {
+    <#
+    .SYNOPSIS
+        Writes the client secret of the deployment identity to a file on this workstation.
+    .DESCRIPTION
+        The script writes the file only when the administrator answers N to the question about the
+        storage account and the Key Vault. The file holds the client id, the client secret, the
+        subscription id and the tenant id of the deployment identity, in the form that Neologik
+        stores for the deployment. Only the signed-in user can read the file. The script never
+        uploads the file. The administrator sends the file to Neologik by the organisation's secure
+        method, then deletes the file.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path,
+
+        [Parameter(Mandatory = $true)]
+        [string]$TenantId,
+
+        [Parameter(Mandatory = $true)]
+        [string]$SubscriptionId,
+
+        [Parameter(Mandatory = $true)]
+        [string]$ClientId,
+
+        [Parameter(Mandatory = $true)]
+        [string]$ClientSecret
+    )
+
+    # Create the file empty and limit the permissions first. Another account can then never read the client secret.
+    Set-Content -Path $Path -Value '' -NoNewline -Encoding utf8
+    if ($IsWindows) {
+        # A new security object writes the access rules only. The file then keeps no inherited rule,
+        # and the signed-in user holds the only rule. No administrator privilege is needed.
+        $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+        $acl = [System.Security.AccessControl.FileSecurity]::new()
+        $acl.SetAccessRuleProtection($true, $false)
+        $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($user, 'FullControl', 'Allow'))
+        [System.IO.FileSystemAclExtensions]::SetAccessControl([System.IO.FileInfo]::new($Path), $acl)
+    }
+    else {
+        & chmod 600 $Path
+    }
+
+    $content = [ordered]@{
+        clientId       = $ClientId
+        clientSecret   = $ClientSecret
+        subscriptionId = $SubscriptionId
+        tenantId       = $TenantId
+    } | ConvertTo-Json
+    Set-Content -Path $Path -Value $content -Encoding utf8
+    Write-Log "The client secret of the deployment identity is in the file $Path. Only the signed-in user can read the file" -Level Success
+}
+
+function Write-NeologikSendFilesSteps {
+    <#
+    .SYNOPSIS
+        Shows the next steps when the administrator answered N to the question about the storage
+        account and the Key Vault. The administrator sends the files to Neologik by the
+        organisation's secure method.
+    #>
+    [CmdletBinding()]
+    param()
+
+    Write-Host "[!]  Next Steps:" -ForegroundColor Yellow
+    Write-Host "  1. Send these files to Neologik by your organisation's secure method:"
+    Write-Host "     - The configuration file: $script:OutputFile"
+    Write-Host "     - The log:                $script:LogFile"
+    $step = 2
+    if ($script:SecretFile) {
+        Write-Host "     - The client secret:      $script:SecretFile"
+        Write-Host "  2. Delete the client secret file after you send the file. The file holds a password."
+        $step = 3
+    }
+    else {
+        Write-Host "     - The client secret of the deployment identity that you created"
+    }
+    Write-Host "  $step. Provide your TLS certificate: a Neologik-managed certificate, or your own."
+    Write-Host "     Neologik-managed: tell Neologik. Neologik obtains a certificate for the host name"
+    Write-Host "       from the certificate authority ZeroSSL and renews the certificate every 60 days. Nothing to import."
+    Write-Host "       When your DNS zone publishes CAA records, add one that allows sectigo.com."
+    Write-Host "     Your own certificate: send the .pfx file to Neologik by your organisation's secure method."
+    Write-Host "       Send the password of the .pfx file separately from the .pfx file."
+    Write-Host "       docs\PFX-CERT-GUIDE.md describes how to create the .pfx file."
+    Write-Host ""
 }
 
 function New-NeologikKeyVault {
@@ -4991,6 +5110,7 @@ function Export-ConfigurationData {
             'AzureRegion' = $script:ConfigData['AzureRegion']
             'ContentUnderstandingRegion' = $script:ConfigData['ContentUnderstandingRegion']
             'HostName' = $script:ConfigData['HostName']
+            'CreateStorageAndKeyVault' = [bool](Test-NeologikCreateStorageAndKeyVault)
             'ResourceProvidersPending' = @($script:ConfigData['ResourceProvidersPending'])
             'ResourceTagsEnabled' = [bool]$script:ConfigData['ResourceTagsEnabled']
             'ResourceTagsCustom' = $exportCustomTags
@@ -5089,7 +5209,12 @@ function Export-ConfigurationData {
         }
 
         # Key Vault
-        if ($script:ConfigData['KeyVault']) {
+        if ($script:ConfigData['KeyVault'] -and $script:ConfigData['KeyVault'].Created -eq $false) {
+            Write-Host "Key Vault:" -ForegroundColor Yellow
+            Write-Host "  Name: $($script:ConfigData['KeyVault'].Name). The deployment by Neologik creates the Key Vault"
+            Write-Host ""
+        }
+        elseif ($script:ConfigData['KeyVault']) {
             Write-Host "Key Vault:" -ForegroundColor Yellow
             Write-Host "  Name: $($script:ConfigData['KeyVault'].Name)"
             Write-Host "  Vault URI: $($script:ConfigData['KeyVault'].VaultUri)"
@@ -5131,6 +5256,12 @@ function Export-ConfigurationData {
             Write-Host "      Upload the configuration file in the Azure portal: open '$($script:ConfigData['StorageAccount'].Name)', then Containers, then '$($script:ConfigData['StorageAccount'].JsonContainerName)', then Upload" -ForegroundColor Yellow
         }
         Write-Host ""
+
+        # Without the storage account and the Key Vault, the administrator sends the files to Neologik.
+        if (-not (Test-NeologikCreateStorageAndKeyVault)) {
+            Write-NeologikSendFilesSteps
+            return
+        }
 
         Write-Host "[!]  Next Steps:" -ForegroundColor Yellow
         if ($script:ConfigData['ConfigUploadedToStorage']) {
@@ -5620,13 +5751,23 @@ function Set-ConfigFromAnswerFile {
     $kvErr = Test-KeyVaultNameError $script:KeyVaultNameOverride
     if ($kvErr) { throw "keyVaultName '$($script:KeyVaultNameOverride)': $kvErr" }
 
+    # Whether the script creates the storage account and the Key Vault, from the answer file. The default is true.
+    $csAns = Get-AnswerBool 'createStorageAndKeyVault'
+    $script:ConfigData['CreateStorageAndKeyVault'] = if ($null -ne $csAns) { $csAns } else { $true }
+
     # The name of the deployment storage account, from the answer file or the standard name. The script cuts the standard name to 24 characters.
-    $saComputed = "stneodeploy$($script:OrganizationCode)$($script:EnvironmentType.ToLower())$regionAbbrev$($script:EnvironmentIndex)"
-    if ($saComputed.Length -gt 24) { $saComputed = $saComputed.Substring(0, 24) }
-    $saAns = [string](Get-Answer 'storageAccountName')
-    $script:ConfigData['DeployStorageAccountName'] = if (-not [string]::IsNullOrWhiteSpace($saAns)) { $saAns.Trim().ToLower() } else { $saComputed }
-    $saErr = Test-StorageAccountNameError $script:ConfigData['DeployStorageAccountName']
-    if ($saErr) { throw "storageAccountName '$($script:ConfigData['DeployStorageAccountName'])': $saErr" }
+    # Without the storage account, the configuration holds no name.
+    if ($script:ConfigData['CreateStorageAndKeyVault']) {
+        $saComputed = "stneodeploy$($script:OrganizationCode)$($script:EnvironmentType.ToLower())$regionAbbrev$($script:EnvironmentIndex)"
+        if ($saComputed.Length -gt 24) { $saComputed = $saComputed.Substring(0, 24) }
+        $saAns = [string](Get-Answer 'storageAccountName')
+        $script:ConfigData['DeployStorageAccountName'] = if (-not [string]::IsNullOrWhiteSpace($saAns)) { $saAns.Trim().ToLower() } else { $saComputed }
+        $saErr = Test-StorageAccountNameError $script:ConfigData['DeployStorageAccountName']
+        if ($saErr) { throw "storageAccountName '$($script:ConfigData['DeployStorageAccountName'])': $saErr" }
+    }
+    else {
+        $script:ConfigData['DeployStorageAccountName'] = ''
+    }
 
     # The name of the script runner managed identity, from the answer file or the standard name.
     $sriComputed = "neologik-script-runner-service-connection-$($script:ConfigData['SolutionShortName'])"
@@ -6375,6 +6516,30 @@ function Start-NeologikOnboarding {
             -DefaultValue $rgDefault -Validator ${function:Test-ResourceGroupNameError} `
             -LabelPrefix (Get-PromptLabel $rgDefault $rgComputed)
 
+        # Whether the script creates the storage account and the Key Vault. The script reads the answer file first.
+        # With N, the script creates neither, uploads no file and writes the client secret of the deployment identity
+        # to a file on this workstation. The deployment by Neologik creates the Key Vault under the name below.
+        $csAns = Get-AnswerBool 'createStorageAndKeyVault'
+        if ($null -ne $csAns) {
+            $script:ConfigData['CreateStorageAndKeyVault'] = $csAns
+            Write-Log "Decision from the answer file: createStorageAndKeyVault=$csAns." -Level Info
+        }
+        elseif ($script:NonInteractiveMode) {
+            $script:ConfigData['CreateStorageAndKeyVault'] = $true
+        }
+        else {
+            Write-Host ""
+            Write-Host "Create the storage account and the Key Vault?" -ForegroundColor Cyan
+            Write-Host "  Choose Y: the script creates both, stores the client secret in the Key Vault, and uploads" -ForegroundColor Gray
+            Write-Host "  the configuration file and the log to the storage account." -ForegroundColor Gray
+            Write-Host "  Choose N when your organisation sends the files to Neologik by its own secure method. The script" -ForegroundColor Gray
+            Write-Host "  then creates neither, uploads no file, and writes the client secret to a file on this workstation." -ForegroundColor Gray
+            Write-Host "  The deployment by Neologik creates the Key Vault." -ForegroundColor Gray
+            Write-Host "  (Y/n, default: Y): " -NoNewline -ForegroundColor Yellow
+            $csAnswer = Read-Host
+            $script:ConfigData['CreateStorageAndKeyVault'] = -not ($csAnswer -match '^\s*(n|no)\s*$')
+        }
+
         # The name of the Key Vault. The question shows the value from -KeyVaultName, then from the answer file, then the standard name.
         $kvComputed = "kv$($script:ConfigData['SolutionShortName'])"
         $kvAns = [string](Get-Answer 'keyVaultName')
@@ -6386,13 +6551,19 @@ function Start-NeologikOnboarding {
             -LabelPrefix (Get-PromptLabel $kvDefault $kvComputed)
 
         # The name of the deployment storage account. The deployment storage account holds the container 'certificate'.
-        $saComputed = "stneodeploy$($script:OrganizationCode.ToLower())$($script:EnvironmentType.ToLower())$regionAbbrev$($script:EnvironmentIndex)"
-        if ($saComputed.Length -gt 24) { $saComputed = $saComputed.Substring(0, 24) }
-        $saAns = [string](Get-Answer 'storageAccountName')
-        $saDefault = if (-not [string]::IsNullOrWhiteSpace($saAns)) { $saAns.Trim().ToLower() } else { $saComputed }
-        $script:ConfigData['DeployStorageAccountName'] = Read-NameWithDefault -Title 'Deployment Storage Account Name' `
-            -DefaultValue $saDefault -Validator ${function:Test-StorageAccountNameError} `
-            -LabelPrefix (Get-PromptLabel $saDefault $saComputed)
+        # Without the storage account, the script asks no name.
+        if (Test-NeologikCreateStorageAndKeyVault) {
+            $saComputed = "stneodeploy$($script:OrganizationCode.ToLower())$($script:EnvironmentType.ToLower())$regionAbbrev$($script:EnvironmentIndex)"
+            if ($saComputed.Length -gt 24) { $saComputed = $saComputed.Substring(0, 24) }
+            $saAns = [string](Get-Answer 'storageAccountName')
+            $saDefault = if (-not [string]::IsNullOrWhiteSpace($saAns)) { $saAns.Trim().ToLower() } else { $saComputed }
+            $script:ConfigData['DeployStorageAccountName'] = Read-NameWithDefault -Title 'Deployment Storage Account Name' `
+                -DefaultValue $saDefault -Validator ${function:Test-StorageAccountNameError} `
+                -LabelPrefix (Get-PromptLabel $saDefault $saComputed)
+        }
+        else {
+            $script:ConfigData['DeployStorageAccountName'] = ''
+        }
 
         # The name of the script runner managed identity.
         $sriComputed = "neologik-script-runner-service-connection-$($script:ConfigData['SolutionShortName'])"
@@ -6715,8 +6886,16 @@ function Start-NeologikOnboarding {
         Write-SummaryRow 'Azure Region' $script:AzureRegion
         Write-SummaryRow 'Document Analysis' $script:ConfigData['ContentUnderstandingRegion']
         Write-SummaryRow 'Resource Group Name' $script:ResourceGroupName
-        Write-SummaryRow 'Key Vault Name' $script:KeyVaultNameOverride
-        Write-SummaryRow 'Storage Account Name' $script:ConfigData['DeployStorageAccountName']
+        if (Test-NeologikCreateStorageAndKeyVault) {
+            Write-SummaryRow 'Create Storage and Key Vault' 'Yes'
+            Write-SummaryRow 'Key Vault Name' $script:KeyVaultNameOverride
+            Write-SummaryRow 'Storage Account Name' $script:ConfigData['DeployStorageAccountName']
+        }
+        else {
+            Write-SummaryRow 'Create Storage and Key Vault' 'No. You send the files to Neologik by your secure method'
+            Write-SummaryRow 'Key Vault Name' "$($script:KeyVaultNameOverride), created by the deployment by Neologik"
+            Write-SummaryRow 'Storage Account Name' 'Not created'
+        }
         Write-SummaryRow 'Script Runner Identity' $script:ConfigData['ScriptRunnerIdentityName']
         Write-SummaryRow 'SQL Managed Identity' $script:ConfigData['SqlIdentityName']
         Write-SummaryRow 'Agent Registration Identity' $script:ConfigData['DirectoryIdentityName']
@@ -6876,18 +7055,42 @@ function Start-NeologikOnboarding {
             $keyVaultName = $keyVaultName.Substring(0, 24)
         }
         
-        $null = New-NeologikKeyVault -ResourceGroupName $script:ResourceGroupName `
-            -Location $script:AzureRegion `
-            -KeyVaultName $keyVaultName `
-            -ClientSecret $appReg.Secret `
-            -SecurityGroups $securityGroups `
-            -SubscriptionId $script:ConfigData['SubscriptionId']
+        if (Test-NeologikCreateStorageAndKeyVault) {
+            $null = New-NeologikKeyVault -ResourceGroupName $script:ResourceGroupName `
+                -Location $script:AzureRegion `
+                -KeyVaultName $keyVaultName `
+                -ClientSecret $appReg.Secret `
+                -SecurityGroups $securityGroups `
+                -SubscriptionId $script:ConfigData['SubscriptionId']
+        }
+        else {
+            # The administrator answered N to the question about the storage account and the Key Vault. The deployment
+            # by Neologik creates the Key Vault under this name. The client secret of the deployment identity goes to a
+            # file on this workstation, and the administrator sends the file to Neologik.
+            Write-Log "The configuration declines the Key Vault. The deployment by Neologik creates the Key Vault '$keyVaultName'" -Level Info
+            $script:ConfigData['KeyVault'] = @{
+                Name    = $keyVaultName
+                Created = $false
+            }
+            if (-not [string]::IsNullOrWhiteSpace([string]$appReg.Secret)) {
+                $script:SecretFile = Join-Path $PSScriptRoot "NeologikDeploymentSecret-$($script:ConfigData['SolutionShortName']).json"
+                Write-NeologikSecretFile -Path $script:SecretFile `
+                    -TenantId ([string]$script:ConfigData['TenantId']) `
+                    -SubscriptionId ([string]$script:ConfigData['SubscriptionId']) `
+                    -ClientId ([string]$script:ConfigData['AppRegistration'].ClientId) `
+                    -ClientSecret ([string]$appReg.Secret)
+            }
+            else {
+                Write-Log "No client secret was given. Send the client secret of the deployment identity that you created to Neologik by your organisation's secure method" -Level Warning
+            }
+        }
 
         # Step 12b: The Platform Sign-in application. The script creates the application here, signed in as a Global
         # Administrator. The script can then assign the security groups to the application at onboarding.
         $null = New-NeologikNceAuthApp -SecurityGroups $securityGroups `
             -DeploySpObjectId $appReg.ServicePrincipal.Id `
-            -KeyVaultName $keyVaultName
+            -KeyVaultName $keyVaultName `
+            -SkipClientSecret:(-not (Test-NeologikCreateStorageAndKeyVault))
 
         # Step 12c: The agent identity blueprint. The script creates the agent identity blueprint here, signed in as a Global
         # Administrator. The deployment identity therefore needs no permission to
@@ -6913,10 +7116,15 @@ function Start-NeologikOnboarding {
             $storageAccountName = $storageAccountName.Substring(0, 24)
         }
 
-        $null = New-NeologikStorageAccount -ResourceGroupName $script:ResourceGroupName `
-            -Location $script:AzureRegion `
-            -StorageAccountName $storageAccountName `
-            -SecurityGroups $securityGroups
+        if (Test-NeologikCreateStorageAndKeyVault) {
+            $null = New-NeologikStorageAccount -ResourceGroupName $script:ResourceGroupName `
+                -Location $script:AzureRegion `
+                -StorageAccountName $storageAccountName `
+                -SecurityGroups $securityGroups
+        }
+        else {
+            Write-Log "The configuration declines the storage account. The script creates no storage account and uploads no file" -Level Info
+        }
 
         # Step 15: Create the managed identities
         $null = New-NeologikManagedIdentities -ResourceGroupName $script:ResourceGroupName `

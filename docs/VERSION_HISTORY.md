@@ -13,6 +13,7 @@ This document lists the versions of the Neologik onboarding kit. For each versio
 ## Contents
 
 1. [Scripts in this version](#scripts-in-this-version)
+2. [Version 5.2.7](#version-527)
 2. [Version 5.2.6](#version-526)
 2. [Version 5.2.5](#version-525)
 2. [Version 5.2.4](#version-524)
@@ -65,12 +66,26 @@ The table shows the version that each script reports.
 
 | Script | Version of the script | Purpose |
 |---|---|---|
-| `Install-NeologikEnvironment.ps1` | v5.2.6 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
-| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.6 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
+| `Install-NeologikEnvironment.ps1` | v5.2.7 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
+| `Grant-NeologikAgentAccess.ps1` | Onboarding kit version v5.2.7 | Applies the grants that agents and Apps need to work unattended in Microsoft 365, from the agent grants file and the mailbox grants file |
 | `Export-NeologikCertificate.ps1` | 1.1 | Builds the PFX file for the TLS certificate of the environment, on the workstation |
 | `Register-NeologikResourceProviders.ps1` | 1.0 | Confirms the Azure resource provider registrations on the subscription |
 | `Upgrade-TeamsAppInstallations.ps1` | v0.2.5 | Upgrades the Neologik Teams app that each user has installed to the latest version in the Teams app catalogue |
 | `Remove-NeologikDirectoryObjects.ps1` | 1.2 | Deletes the directory objects of one environment, after the administrator confirms the list |
+
+## Version 5.2.7
+
+**Date**: 2026-11-24
+
+This version is on the line of Neologik Platform v5.2. The onboarding script asks whether to create the storage account and the Key Vault. An organisation that sends the files to Neologik by its own secure method answers N.
+
+| Item | Change |
+|---|---|
+| `Install-NeologikEnvironment.ps1` | The onboarding script asks "Create the storage account and the Key Vault?", with Y as the default. The answer file key is `createStorageAndKeyVault`. With Y, the run is the same as before |
+| `Install-NeologikEnvironment.ps1` | With N, the onboarding script creates no storage account and no Key Vault, and uploads no file. The onboarding script writes the client secret of the deployment identity to the file `NeologikDeploymentSecret-<short name>.json` in the folder of the onboarding kit. Only the signed-in user can read the file. The onboarding script creates no client secret of the Platform Sign-in application: the deployment by Neologik creates that client secret and the Key Vault. The completion summary names the files to send to Neologik |
+| `inputs-example.json` | The example answer file holds the key `createStorageAndKeyVault` |
+| `README.md`, `docs/FULL-REFERENCE.md`, `docs/QUICK-REFERENCE.md` and `docs/TECHNICAL-REFERENCE.md` | The documents describe the question and the run without the storage account and the Key Vault |
+| `Install-NeologikEnvironment.ps1` and `Grant-NeologikAgentAccess.ps1` | The version of the onboarding kit is v5.2.7 |
 
 ## Version 5.2.6
 

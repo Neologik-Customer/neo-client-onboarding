@@ -140,15 +140,15 @@ The step numbers match the comments in the onboarding script. The first five row
 | 9. Security groups | Creates four security groups:<br>`Neologik User Group - <short name>`<br>`Neologik NCE Contributors - <short name>`<br>`Neologik NCE Admins - <short name>`<br>`Neologik Admin User Group - <short name>` |
 | 10. Roles of the Admin User Group | Assigns ten of the thirteen Azure roles of the Admin User Group on the resource group. Steps 12 and 14 assign the other three roles |
 | 11. Deployment identity | Creates the application `Neologik GitHub Service Connection - <short name>`, the service principal and a client secret. Alternatively, uses the deployment service principal that you name. Assigns the Azure roles and the two Microsoft Graph application permissions |
-| 12. Key Vault | Creates the Key Vault with Azure role-based access control. Stores the client secret of the deployment identity. Assigns two Key Vault roles to the Admin User Group |
-| 12b. Platform Sign-in application | Creates the Platform Sign-in application. Creates the client secret, the owners and the group assignments of the Platform Sign-in application |
+| 12. Key Vault | Creates the Key Vault with Azure role-based access control. Stores the client secret of the deployment identity. Assigns two Key Vault roles to the Admin User Group. After the answer `N` to "Create the storage account and the Key Vault?", creates no Key Vault. Writes the client secret of the deployment identity to the file `NeologikDeploymentSecret-<short name>.json` instead |
+| 12b. Platform Sign-in application | Creates the Platform Sign-in application. Creates the client secret, the owners and the group assignments of the Platform Sign-in application. After the answer `N`, creates no client secret: the deployment by Neologik creates the client secret and stores the client secret in the Key Vault |
 | 12c. Agent identity blueprint | Creates the agent identity blueprint and the service principal of the agent identity blueprint. Creates the owners, the Microsoft Graph application permission of the principal and three federated credentials |
-| 14. Storage account | Creates the storage account and three containers. Turns off public blob access and shared key access. Assigns one storage role to the Admin User Group |
+| 14. Storage account | Creates the storage account and three containers. Turns off public blob access and shared key access. Assigns one storage role to the Admin User Group. After the answer `N`, creates no storage account |
 | 15. Managed identities | Creates the script runner managed identity, the SQL managed identity, the agent registration identity and the system task managed identity, and assigns the roles of each. Grants the agent registration identity one Microsoft Graph application permission |
-| 15b. First upload | Writes the configuration file. Uploads the configuration file and the log to the storage account, so that Neologik can start work while Azure registers the resource providers. The configuration file lists the resource providers of step 15c under `ResourceProvidersPending` |
+| 15b. First upload | Writes the configuration file. Uploads the configuration file and the log to the storage account, so that Neologik can start work while Azure registers the resource providers. The configuration file lists the resource providers of step 15c under `ResourceProvidersPending`. After the answer `N`, uploads no file |
 | 15c. Resource providers, second part | Submits the registrations of the other resource providers and the preview feature that the Neologik Platform requires. Confirms each registration |
 | 15d. Version of the onboarding kit | Records this version of the onboarding kit in the tag `NeologikOnboardingKit`. A resource group that an earlier version prepared keeps the earlier version until this step |
-| 16. Export | Writes the configuration file again with the result of the registrations. Uploads the configuration file and the full log to the storage account again. Deletes the checkpoint |
+| 16. Export | Writes the configuration file again with the result of the registrations. Uploads the configuration file and the full log to the storage account again. Deletes the checkpoint. After the answer `N`, uploads no file and names the files to send to Neologik |
 
 ## Directory writes
 
@@ -224,6 +224,8 @@ The onboarding script writes a description on each security group and on each fe
 | System task managed identity | `New-AzUserAssignedIdentity`, `New-AzRoleAssignment` | Resource group | The name `neologik-system-task-managed-identity-<short name>`. `Role Based Access Control Administrator` on the resource group with a condition that stops the managed identity assigning `Owner`, `User Access Administrator` or `Role Based Access Control Administrator`, and limits every other assignment to service principals |
 | Uploads | `Set-AzStorageBlobContent` | The containers `json` and `logs` | The configuration file and the log. The upload uses Microsoft Entra authentication |
 
+After the answer `N` to "Create the storage account and the Key Vault?", the onboarding script makes none of these writes: Key Vault, Role of the administrator for the secrets, Key Vault secrets, Storage account, Role of the administrator for the upload, and Uploads.
+
 | The thirteen roles of the Admin User Group on the resource group |
 |---|
 | `Contributor` |
@@ -270,9 +272,9 @@ After the deployment, the Neologik Platform grants the deployment identity one f
 
 | Secret | Who creates the secret | Where the secret is stored | Is the value printed, logged or exported? |
 |---|---|---|---|
-| Client secret of the deployment identity | The onboarding script. The client secret is valid for 365 days | The Key Vault secret `neologik-deployment-service-principle-secret` | Never. The configuration file holds the expiry date only |
+| Client secret of the deployment identity | The onboarding script. The client secret is valid for 365 days | The Key Vault secret `neologik-deployment-service-principle-secret`. After the answer `N` to "Create the storage account and the Key Vault?": the file `NeologikDeploymentSecret-<short name>.json` in the folder of the onboarding script, which only the signed-in user can read | Never printed and never logged. The configuration file holds the expiry date only. After the answer `N`, the file `NeologikDeploymentSecret-<short name>.json` holds the value |
 | Client secret of a deployment service principal that you created | You | The same Key Vault secret | Never. The checkpoint does not hold the value |
-| Client secret of the Platform Sign-in application | The onboarding script. The client secret is valid for 365 days | The Key Vault secret `sp-admin-<solution name>-auth-secret` | Never |
+| Client secret of the Platform Sign-in application | The onboarding script. The client secret is valid for 365 days. After the answer `N`, the deployment by Neologik | The Key Vault secret `sp-admin-<solution name>-auth-secret` | Never |
 
 The TLS certificate is separate from these secrets. Neologik provides the certificate by default: Neologik obtains the certificate for the host name and renews the certificate, and your Key Vault holds nothing for the certificate. Only when your organisation's policy requires your own certificate does an administrator import the certificate into your Key Vault. Neologik then copies the certificate, private key included, into Neologik's central Key Vault. Each deployment of the ingress reads the certificate from Neologik's central Key Vault.
 
@@ -285,6 +287,8 @@ When you put the client secret in the answer file, the answer file holds the val
 The Neologik support accounts are members of the group `Neologik Admin User Group - <short name>`. A Neologik support account reads the client secret of the deployment identity from your Key Vault to configure the deployment.
 
 When no Neologik account can read the Key Vault, agree with Neologik how to pass the client secret. Never put the client secret in the configuration file or in an email.
+
+After the answer `N` to "Create the storage account and the Key Vault?", send the file `NeologikDeploymentSecret-<short name>.json` to Neologik by your organisation's secure method. Then delete the file.
 
 ### A second run adds a second client secret
 
@@ -301,8 +305,9 @@ A second run adds no client secret to the Platform Sign-in application while the
 | `NeologikOnboarding_<timestamp>.log` | The folder of the onboarding script. The onboarding script uploads a copy to the container `logs` | The log of the run |
 | `Neologik_<org><index>_Configuration_<timestamp>.json` | The folder of the onboarding script. The onboarding script uploads a copy to the container `json` | The version of the onboarding script and the version of the onboarding kit. The name and the id of each object created. The roles assigned. The host name. The Azure region for document analysis. The sign-in name of the administrator. The addresses of the accounts invited or added. The expiry date of the client secret |
 | `NeologikCheckpoint.json` | The folder of the onboarding script, while a run is incomplete | The configuration collected so far, in the same form as the configuration file. The onboarding script deletes the checkpoint when the run completes |
+| `NeologikDeploymentSecret-<short name>.json` | The folder of the onboarding script, only after the answer `N` to "Create the storage account and the Key Vault?". Only the signed-in user can read the file | The client id, the client secret, the subscription id and the tenant id of the deployment identity |
 
-None of the three files contains a secret. All three files contain personal data, namely sign-in names and email addresses. Handle the three files as personal data.
+None of the first three files contains a secret. The file `NeologikDeploymentSecret-<short name>.json` holds the client secret of the deployment identity. All three files contain personal data, namely sign-in names and email addresses. Handle the three files as personal data.
 
 ## Changes to the workstation
 
