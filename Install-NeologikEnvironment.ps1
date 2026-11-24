@@ -3504,8 +3504,8 @@ function New-NeologikNceAuthApp {
         [Parameter(Mandatory = $true)]
         [string]$KeyVaultName,
 
-        # Without the Key Vault, the script creates no client secret. The deployment by Neologik then creates
-        # the client secret and stores the client secret in the Key Vault that the deployment creates.
+        # Without the Key Vault, the script creates no client secret of the Platform Sign-in application.
+        # The Neologik Platform needs no client secret of the Platform Sign-in application.
         [Parameter(Mandatory = $false)]
         [switch]$SkipClientSecret
     )
