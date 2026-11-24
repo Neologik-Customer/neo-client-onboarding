@@ -3590,7 +3590,7 @@ function New-NeologikNceAuthApp {
         $kvSecretName = "$uniqueName-auth-secret"
         $existingKvSecret = if ($SkipClientSecret) { $null } else { Get-AzKeyVaultSecret -VaultName $KeyVaultName -Name $kvSecretName -ErrorAction SilentlyContinue }
         if ($SkipClientSecret) {
-            Write-Log "The script creates no client secret of the Platform Sign-in application. The deployment by Neologik creates the client secret and stores the client secret in the Key Vault as '$kvSecretName'" -Level Info
+            Write-Log "The script creates no client secret of the Platform Sign-in application" -Level Info
         }
         elseif ($existingKvSecret) {
             Write-Log "The Key Vault already holds '$kvSecretName'. The script keeps the existing client secret" -Level Info

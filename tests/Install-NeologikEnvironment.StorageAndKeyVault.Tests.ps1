@@ -7,8 +7,7 @@
     With the answer N, the onboarding script creates no storage account and no Key Vault and
     uploads no file. The onboarding script writes the client secret of the deployment identity
     to a file that only the signed-in user can read, and creates no client secret of the
-    Platform Sign-in application. The deployment by Neologik creates the Key Vault and that
-    client secret.
+    Platform Sign-in application. The deployment by Neologik creates the Key Vault.
 
     Run: pwsh -NoProfile -Command "Invoke-Pester -Path tests -CI"
 #>
