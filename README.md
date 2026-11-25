@@ -101,7 +101,7 @@ The guides for the tasks that follow onboarding are in the administrator tools r
 |---|---|
 | `NeologikGuestUsers.txt` | The list of Neologik support accounts. The onboarding script asks whether to invite these accounts as guests. Read the list before you run the onboarding script |
 | `resource-providers.txt` | The list of Azure resource providers and preview features that the Neologik Platform requires |
-| `inputs-example.json` | A template for the answer file, `inputs.json`. Without an answer file, the onboarding script asks each question |
+| `docs\inputs-example.json` | A template for the answer file, `inputs.json`. Without an answer file, the onboarding script asks each question |
 | `docs\` | The folder that holds every document except this one |
 | `LICENSE` | The licence for the onboarding kit |
 
