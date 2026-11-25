@@ -222,7 +222,7 @@ $WarningPreference = 'Continue'
 
 # The version of the onboarding kit. The script records the version on the resource group, in the tag NeologikOnboardingKit.
 # The configuration file records the same version, in the field KitVersion.
-$script:KitVersion = 'v5.2.7'
+$script:KitVersion = 'v5.2.8'
 
 # The version of the onboarding script is the version of the onboarding kit, so the two versions never differ.
 # The script prints the version when a run starts. The configuration file records the version in the field ScriptVersion.
@@ -3485,8 +3485,9 @@ function New-NeologikNceAuthApp {
         only for security groups that are assigned to the enterprise application.
 
         A Global Administrator runs the script. The script therefore makes the
-        application registration, the claims, the owners, the client secret and the
-        group assignments here. The deployment by Neologik finds the application
+        application registration, the claims, the owners and the group assignments
+        here. The Neologik Platform needs no client secret of the Platform Sign-in application, so the script
+        creates none. The deployment by Neologik finds the application
         registration by the unique name and maintains the application registration.
 
         The script assigns two security groups: the NCE Contributors group and the
@@ -3499,15 +3500,7 @@ function New-NeologikNceAuthApp {
         [array]$SecurityGroups,
 
         [Parameter(Mandatory = $true)]
-        [string]$DeploySpObjectId,
-
-        [Parameter(Mandatory = $true)]
-        [string]$KeyVaultName,
-
-        # Without the Key Vault, the script creates no client secret of the Platform Sign-in application.
-        # The Neologik Platform needs no client secret of the Platform Sign-in application.
-        [Parameter(Mandatory = $false)]
-        [switch]$SkipClientSecret
+        [string]$DeploySpObjectId
     )
 
     Write-Log "Creating the Platform Sign-in application, for the sign-in to the Neologik Admin Tool and to Apps..." -Level Info
@@ -3584,26 +3577,8 @@ function New-NeologikNceAuthApp {
             Write-Log "The deployment identity was added as an owner of the service principal of the Platform Sign-in application" -Level Success
         }
 
-        # The script stores the client secret in the Key Vault, under the name that the deployment by Neologik
-        # reads. The script creates a client secret only when the application is new, or when the Key Vault holds no client secret.
-        # The deployment by Neologik renews a client secret that is close to the expiry date.
-        $kvSecretName = "$uniqueName-auth-secret"
-        $existingKvSecret = if ($SkipClientSecret) { $null } else { Get-AzKeyVaultSecret -VaultName $KeyVaultName -Name $kvSecretName -ErrorAction SilentlyContinue }
-        if ($SkipClientSecret) {
-            Write-Log "The script creates no client secret of the Platform Sign-in application" -Level Info
-        }
-        elseif ($existingKvSecret) {
-            Write-Log "The Key Vault already holds '$kvSecretName'. The script keeps the existing client secret" -Level Info
-        }
-        else {
-            $passwordCred = Add-MgApplicationPassword -ApplicationId $app.Id `
-                -PasswordCredential @{ DisplayName = 'auth'; EndDateTime = (Get-Date).AddDays(365) } `
-                -ErrorAction Stop
-            $secretText = $passwordCred.SecretText
-            $secureSecret = ConvertTo-SecureString -String $secretText -AsPlainText -Force
-            $null = Set-AzKeyVaultSecret -VaultName $KeyVaultName -Name $kvSecretName -SecretValue $secureSecret -ErrorAction Stop
-            Write-Log "Client secret stored in the Key Vault as '$kvSecretName'" -Level Success
-        }
+        # The Neologik Platform needs no client secret of the Platform Sign-in application, so the script creates none.
+        Write-Log "The script creates no client secret of the Platform Sign-in application" -Level Info
 
         # Assign the two security groups for roles. The sign-in token of a member then names the
         # security groups in the groups claim. The Neologik Admin Tool reads the groups claim. The script
@@ -3638,7 +3613,6 @@ function New-NeologikNceAuthApp {
             ObjectId = $app.Id
             ServicePrincipalId = $sp.Id
             UniqueName = $uniqueName
-            KeyVaultSecretName = $kvSecretName
             AssignedGroups = $assignedGroups
         }
 
@@ -7152,9 +7126,7 @@ function Start-NeologikOnboarding {
         # Step 12b: The Platform Sign-in application. The script creates the application here, signed in as a Global
         # Administrator. The script can then assign the security groups to the application at onboarding.
         $null = New-NeologikNceAuthApp -SecurityGroups $securityGroups `
-            -DeploySpObjectId $appReg.ServicePrincipal.Id `
-            -KeyVaultName $keyVaultName `
-            -SkipClientSecret:(-not (Test-NeologikCreateStorageAndKeyVault))
+            -DeploySpObjectId $appReg.ServicePrincipal.Id
 
         # Step 12c: The agent identity blueprint. The script creates the agent identity blueprint here, signed in as a Global
         # Administrator. The deployment identity therefore needs no permission to

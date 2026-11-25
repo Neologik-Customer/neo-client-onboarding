@@ -161,18 +161,19 @@ Context 'The Platform Sign-in application' {
         $script:Groups = @(@{ Name = 'Neologik User Group - abcdev01'; Id = 'group-1' })
     }
 
-    It 'creates no client secret and reads no Key Vault after the answer N' {
-        $null = New-NeologikNceAuthApp -SecurityGroups $script:Groups -DeploySpObjectId 'deploy-sp-1' -KeyVaultName 'kvabcdev01' -SkipClientSecret
+    It 'creates no client secret of the Platform Sign-in application and reads no Key Vault' {
+        $null = New-NeologikNceAuthApp -SecurityGroups $script:Groups -DeploySpObjectId 'deploy-sp-1'
         Should -Invoke Get-AzKeyVaultSecret -Times 0
         Should -Invoke Add-MgApplicationPassword -Times 0
         Should -Invoke Set-AzKeyVaultSecret -Times 0
-        $script:ConfigData['NceAuthApp'].KeyVaultSecretName | Should -Be 'sp-admin-neo-abcdev-uks-01-auth-secret'
+        $script:ConfigData['NceAuthApp'].ClientId | Should -Be 'app-client-1'
+        $script:ConfigData['NceAuthApp'].Keys | Should -Not -Contain 'KeyVaultSecretName'
     }
 
-    It 'creates the client secret and stores the client secret in the Key Vault after the answer Y' {
-        $null = New-NeologikNceAuthApp -SecurityGroups $script:Groups -DeploySpObjectId 'deploy-sp-1' -KeyVaultName 'kvabcdev01'
-        Should -Invoke Add-MgApplicationPassword -Times 1
-        Should -Invoke Set-AzKeyVaultSecret -Times 1 -ParameterFilter { $VaultName -eq 'kvabcdev01' -and $Name -eq 'sp-admin-neo-abcdev-uks-01-auth-secret' }
+    It 'takes no Key Vault name and no client secret switch' {
+        $parameters = (Get-Command New-NeologikNceAuthApp).Parameters.Keys
+        $parameters | Should -Not -Contain 'KeyVaultName'
+        $parameters | Should -Not -Contain 'SkipClientSecret'
     }
 }
 
@@ -186,8 +187,9 @@ Context 'The main run' {
         $script:ScriptText | Should -Match 'if \(Test-NeologikCreateStorageAndKeyVault\) \{\s+\$null = New-NeologikStorageAccount '
     }
 
-    It 'asks the Platform Sign-in function for no client secret after the answer N' {
-        $script:ScriptText | Should -Match ([regex]::Escape('-SkipClientSecret:(-not (Test-NeologikCreateStorageAndKeyVault))'))
+    It 'stores no client secret of the Platform Sign-in application after either answer' {
+        $script:ScriptText | Should -Not -Match 'auth-secret'
+        $script:ScriptText | Should -Not -Match 'SkipClientSecret'
     }
 
     It 'writes the client secret file after the answer N' {
