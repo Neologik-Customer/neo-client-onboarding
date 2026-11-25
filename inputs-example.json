@@ -30,6 +30,8 @@
   "systemTaskIdentityName": "",
 
   "skipGuestInvitation": false,
+  "_addAccountsToGroups_note": "Read only when skipGuestInvitation is false. true (the default) adds the invited accounts and the signed-in user to the four security groups. false adds no account: the completion summary then lists the accounts to add by hand in the Microsoft Entra admin center. Choose false when the sign-in policy of your tenant asks for a sign-in at each change to a security group.",
+  "addAccountsToGroups": true,
   "_existingAccounts_note": "Read only when skipGuestInvitation is true. addExistingAccountsToGroups true adds accounts you have already created, as guests or as members, to the security groups, and sends no invitation. existingAccountEmails lists their addresses; when it is omitted, the addresses in NeologikGuestUsers.txt are used. The script finds each account by the mail address, the user principal name or another mail address of the account. An address with no matching account is reported and passed over. Accounts added in this way join all four Neologik security groups, including the Admin User Group, which carries Azure administration rights on the resource group.",
   "addExistingAccountsToGroups": false,
   "existingAccountEmails": [],
