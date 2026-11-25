@@ -42,6 +42,8 @@ secrets/
 *.backup
 *~
 NeologikCheckpoint.json
+# The client secret file that the onboarding script writes after the answer N to the storage and Key Vault question
+NeologikDeploymentSecret-*.json
 
 # Test output
 testResults.xml

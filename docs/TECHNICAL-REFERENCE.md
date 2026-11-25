@@ -132,6 +132,7 @@ When the answer file holds the organisation code, the organisation name and the 
 | `resourceTagsCustom` | Further tags, written as an object or as a string of `key=value` pairs |
 | `solutionName`, `solutionShortName` | The solution name and the short name. See [Naming](#naming) |
 | `resourceGroupName`<br>`keyVaultName`<br>`storageAccountName`<br>`scriptRunnerIdentityName`<br>`sqlIdentityName`<br>`directoryIdentityName`<br>`systemTaskIdentityName` | Names of your choice for the seven resources |
+| `createStorageAndKeyVault` | `true`, the default, to create the storage account and the Key Vault. `false` to create neither and upload no file. The onboarding script then writes the client secret of the deployment identity to `NeologikDeploymentSecret-<short name>.json`, creates no client secret of the Platform Sign-in application, and reads no `storageAccountName` |
 | `skipGuestInvitation` | `true` to invite no guest |
 | `addExistingAccountsToGroups` | `true` to add existing accounts to the security groups. The onboarding script reads this key only when `skipGuestInvitation` is `true` |
 | `existingAccountEmails` | The email addresses of the existing accounts. Without this key, the onboarding script uses the addresses in `NeologikGuestUsers.txt` |
