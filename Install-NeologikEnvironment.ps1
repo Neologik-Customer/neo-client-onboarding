@@ -83,6 +83,12 @@
     added in this way joins all four Neologik security groups. One of the four is
     the Admin User Group.
 
+    When the administrator accepts invitation, the script asks whether to add the
+    Neologik accounts and the signed-in user to the security groups. The key in the
+    answer file is 'addAccountsToGroups', true by default. With false, the script adds
+    no account to the security groups, and the completion summary lists the accounts
+    to add by hand in the Microsoft Entra admin center.
+
 .PARAMETER ExistingServicePrincipalObjectId
     The object ID of the enterprise application of a deployment service principal
     that you created. Do not give the application ID or the client ID.
@@ -2372,6 +2378,7 @@ function New-NeologikSecurityGroups {
         }
 
         $createdGroups = @()
+        $script:ConfigData['AccountsToAddByHand'] = @()
 
         foreach ($groupDef in $groups) {
             Write-Log "Looking for the security group $($groupDef.Name)..." -Level Info
@@ -2421,54 +2428,35 @@ function New-NeologikSecurityGroups {
                 Write-Log "Security group created, id $($group.Id)" -Level Success
             }
 
-            # Add the guest users to the security group, when guest users exist
-            if ($GuestUsers.Count -gt 0) {
-                Write-Log "Adding the guest users to the security group $($groupDef.Name)..." -Level Info
-                
-                foreach ($guestUser in $GuestUsers) {
-                    try {
-                        # Check whether the user is already a member
-                        $isMember = Get-MgGroupMember -GroupId $group.Id -Filter "id eq '$($guestUser.UserId)'" -ErrorAction SilentlyContinue
-
-                        if ($isMember) {
-                            Write-Log "User $($guestUser.Email) is already a member of $($groupDef.Name)" -Level Info
-                        }
-                        else {
-                            New-MgGroupMember -GroupId $group.Id -DirectoryObjectId $guestUser.UserId -ErrorAction Stop
-                            Write-Log "Added $($guestUser.Email) to $($groupDef.Name)" -Level Success
-                        }
-                    }
-                    catch {
-                        Write-Log "Warning: the script could not add $($guestUser.Email) to $($groupDef.Name): $_" -Level Warning
-                    }
-                }
+            # The accounts to add: the Neologik accounts, then the signed-in user. The id from the sign-in
+            # works for a member and for a guest. The script adds the accounts with one Microsoft Graph
+            # request for up to 20 accounts: a tenant whose sign-in policy asks for a sign-in at each
+            # request would otherwise ask once for each account.
+            $accounts = @()
+            foreach ($guestUser in $GuestUsers) {
+                $accounts += @{ Id = [string]$guestUser.UserId; Label = [string]$guestUser.Email }
+            }
+            if ($script:ConfigData['CurrentUserId']) {
+                $signedInLabel = if ($script:ConfigData['UserAccount']) { [string]$script:ConfigData['UserAccount'] } else { 'the signed-in user' }
+                $accounts += @{ Id = [string]$script:ConfigData['CurrentUserId']; Label = $signedInLabel }
             }
             else {
-                Write-Log "No guest users to add to the security group $($groupDef.Name)" -Level Info
+                Write-Log "Warning: the script does not know the id of the signed-in user. The script does not add the signed-in user to the security group" -Level Warning
             }
 
-            # Add the signed-in user to the group
-            Write-Log "Adding the signed-in user to the security group $($groupDef.Name)..." -Level Info
-            try {
-                # The id from the sign-in works for a member and for a guest
-                if ($script:ConfigData['CurrentUserId']) {
-                    $currentUserId = $script:ConfigData['CurrentUserId']
-                    $isMember = Get-MgGroupMember -GroupId $group.Id -Filter "id eq '$currentUserId'" -ErrorAction SilentlyContinue
-
-                    if ($isMember) {
-                        Write-Log "The signed-in user is already a member of $($groupDef.Name)" -Level Info
-                    }
-                    else {
-                        New-MgGroupMember -GroupId $group.Id -DirectoryObjectId $currentUserId -ErrorAction Stop
-                        Write-Log "Added the signed-in user to $($groupDef.Name)" -Level Success
-                    }
-                }
-                else {
-                    Write-Log "Warning: the script does not know the id of the signed-in user. The script does not add the signed-in user to the security group" -Level Warning
-                }
+            if (-not (Test-NeologikAddAccountsToGroups)) {
+                # The administrator answered N: the script adds no account, and the completion summary lists
+                # the accounts to add by hand.
+                $labels = @($accounts | ForEach-Object { $_.Label })
+                $script:ConfigData['AccountsToAddByHand'] += @(@{ Group = [string]$groupDef.Name; Accounts = $labels })
+                Write-Log "The configuration adds no account to $($groupDef.Name). Accounts to add by hand: $($labels -join ', ')" -Level Info
             }
-            catch {
-                Write-Log "Warning: the script could not add the signed-in user to $($groupDef.Name): $_" -Level Warning
+            elseif ($accounts.Count -eq 0) {
+                Write-Log "No account to add to the security group $($groupDef.Name)" -Level Info
+            }
+            else {
+                Write-Log "Adding $($accounts.Count) accounts to the security group $($groupDef.Name)..." -Level Info
+                $null = Add-NeologikGroupMembers -GroupId $group.Id -GroupName $groupDef.Name -Accounts $accounts
             }
 
             $createdGroups += @{
@@ -3485,8 +3473,9 @@ function New-NeologikNceAuthApp {
         only for security groups that are assigned to the enterprise application.
 
         A Global Administrator runs the script. The script therefore makes the
-        application registration, the claims, the owners, the client secret and the
-        group assignments here. The deployment by Neologik finds the application
+        application registration, the claims, the owners and the group assignments
+        here. The Neologik Platform needs no client secret of the Platform Sign-in application, so the script
+        creates none. The deployment by Neologik finds the application
         registration by the unique name and maintains the application registration.
 
         The script assigns two security groups: the NCE Contributors group and the
@@ -3499,15 +3488,7 @@ function New-NeologikNceAuthApp {
         [array]$SecurityGroups,
 
         [Parameter(Mandatory = $true)]
-        [string]$DeploySpObjectId,
-
-        [Parameter(Mandatory = $true)]
-        [string]$KeyVaultName,
-
-        # Without the Key Vault, the script creates no client secret of the Platform Sign-in application.
-        # The Neologik Platform needs no client secret of the Platform Sign-in application.
-        [Parameter(Mandatory = $false)]
-        [switch]$SkipClientSecret
+        [string]$DeploySpObjectId
     )
 
     Write-Log "Creating the Platform Sign-in application, for the sign-in to the Neologik Admin Tool and to Apps..." -Level Info
@@ -3584,26 +3565,8 @@ function New-NeologikNceAuthApp {
             Write-Log "The deployment identity was added as an owner of the service principal of the Platform Sign-in application" -Level Success
         }
 
-        # The script stores the client secret in the Key Vault, under the name that the deployment by Neologik
-        # reads. The script creates a client secret only when the application is new, or when the Key Vault holds no client secret.
-        # The deployment by Neologik renews a client secret that is close to the expiry date.
-        $kvSecretName = "$uniqueName-auth-secret"
-        $existingKvSecret = if ($SkipClientSecret) { $null } else { Get-AzKeyVaultSecret -VaultName $KeyVaultName -Name $kvSecretName -ErrorAction SilentlyContinue }
-        if ($SkipClientSecret) {
-            Write-Log "The script creates no client secret of the Platform Sign-in application" -Level Info
-        }
-        elseif ($existingKvSecret) {
-            Write-Log "The Key Vault already holds '$kvSecretName'. The script keeps the existing client secret" -Level Info
-        }
-        else {
-            $passwordCred = Add-MgApplicationPassword -ApplicationId $app.Id `
-                -PasswordCredential @{ DisplayName = 'auth'; EndDateTime = (Get-Date).AddDays(365) } `
-                -ErrorAction Stop
-            $secretText = $passwordCred.SecretText
-            $secureSecret = ConvertTo-SecureString -String $secretText -AsPlainText -Force
-            $null = Set-AzKeyVaultSecret -VaultName $KeyVaultName -Name $kvSecretName -SecretValue $secureSecret -ErrorAction Stop
-            Write-Log "Client secret stored in the Key Vault as '$kvSecretName'" -Level Success
-        }
+        # The Neologik Platform needs no client secret of the Platform Sign-in application, so the script creates none.
+        Write-Log "The script creates no client secret of the Platform Sign-in application" -Level Info
 
         # Assign the two security groups for roles. The sign-in token of a member then names the
         # security groups in the groups claim. The Neologik Admin Tool reads the groups claim. The script
@@ -3638,7 +3601,6 @@ function New-NeologikNceAuthApp {
             ObjectId = $app.Id
             ServicePrincipalId = $sp.Id
             UniqueName = $uniqueName
-            KeyVaultSecretName = $kvSecretName
             AssignedGroups = $assignedGroups
         }
 
@@ -3967,6 +3929,97 @@ function Find-NeologikGroupByName {
     }
     if ($found.Count -eq 1) { return $found[0] }
     return $null
+}
+
+function Test-NeologikAddAccountsToGroups {
+    <#
+    .SYNOPSIS
+        Returns $true when the script adds the accounts to the security groups.
+    .DESCRIPTION
+        The administrator answers the question "Add the Neologik accounts to the security groups?",
+        or the answer file holds the key addAccountsToGroups. A configuration without the answer,
+        such as the checkpoint of an earlier version of the script, means Y.
+    #>
+    [CmdletBinding()]
+    param()
+
+    return ($script:ConfigData['AddAccountsToGroups'] -ne $false)
+}
+
+function Add-NeologikGroupMembers {
+    <#
+    .SYNOPSIS
+        Adds accounts to a security group with one Microsoft Graph request for up to 20 accounts.
+    .DESCRIPTION
+        The function reads the members of the security group, with up to 999 members in each
+        Microsoft Graph response, then adds the accounts that are not members yet, with one request
+        for each 20 accounts. Microsoft Graph adds no account of a
+        request when one account of the request cannot be added. After a refused request, the
+        function therefore adds the accounts of that request one at a time, so that one account
+        cannot block the others. A tenant whose sign-in policy asks for a sign-in at each Microsoft
+        Graph request then asks once for the read and once for each request.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$GroupId,
+
+        [Parameter(Mandatory = $true)]
+        [string]$GroupName,
+
+        # Each account is a hashtable with Id, the object id, and Label, the address for the log.
+        [Parameter(Mandatory = $true)]
+        [array]$Accounts
+    )
+
+    $result = [ordered]@{ Added = @(); AlreadyMembers = @(); Failed = @() }
+
+    $memberIds = @()
+    try {
+        $memberIds = @(Get-MgGroupMember -GroupId $GroupId -All -PageSize 999 -ErrorAction Stop | ForEach-Object { [string]$_.Id })
+    }
+    catch {
+        Write-Log "Warning: the script could not read the members of $GroupName. The script adds every account. Microsoft Graph's error: $($_.Exception.Message)" -Level Warning
+    }
+
+    $missing = @()
+    foreach ($account in $Accounts) {
+        if ($memberIds -contains [string]$account.Id) {
+            Write-Log "$($account.Label) is already a member of $GroupName" -Level Info
+            $result.AlreadyMembers += $account.Label
+        }
+        elseif (-not ($missing | Where-Object { $_.Id -eq $account.Id })) {
+            $missing += $account
+        }
+    }
+
+    for ($start = 0; $start -lt $missing.Count; $start += 20) {
+        $chunk = @($missing[$start..([Math]::Min($start + 19, $missing.Count - 1))])
+        $body = @{ 'members@odata.bind' = @($chunk | ForEach-Object { "https://graph.microsoft.com/v1.0/directoryObjects/$($_.Id)" }) } | ConvertTo-Json -Depth 3
+        try {
+            $null = Invoke-MgGraphRequest -Method PATCH -Uri "https://graph.microsoft.com/v1.0/groups/$GroupId" -Body $body -ContentType 'application/json' -ErrorAction Stop
+            foreach ($account in $chunk) {
+                Write-Log "Added $($account.Label) to $GroupName" -Level Success
+                $result.Added += $account.Label
+            }
+        }
+        catch {
+            Write-Log "Warning: Microsoft Graph refused the request that adds $($chunk.Count) accounts to $GroupName. The script adds the accounts one at a time. Microsoft Graph's error: $($_.Exception.Message)" -Level Warning
+            foreach ($account in $chunk) {
+                try {
+                    New-MgGroupMember -GroupId $GroupId -DirectoryObjectId $account.Id -ErrorAction Stop
+                    Write-Log "Added $($account.Label) to $GroupName" -Level Success
+                    $result.Added += $account.Label
+                }
+                catch {
+                    Write-Log "Warning: the script could not add $($account.Label) to ${GroupName}: $_" -Level Warning
+                    $result.Failed += $account.Label
+                }
+            }
+        }
+    }
+
+    return $result
 }
 
 function Test-NeologikCreateStorageAndKeyVault {
@@ -5175,6 +5228,7 @@ function Export-ConfigurationData {
             'ContentUnderstandingRegion' = $script:ConfigData['ContentUnderstandingRegion']
             'HostName' = $script:ConfigData['HostName']
             'CreateStorageAndKeyVault' = [bool](Test-NeologikCreateStorageAndKeyVault)
+            'AddAccountsToGroups' = [bool](Test-NeologikAddAccountsToGroups)
             'ResourceProvidersPending' = @($script:ConfigData['ResourceProvidersPending'])
             'ResourceTagsEnabled' = [bool]$script:ConfigData['ResourceTagsEnabled']
             'ResourceTagsCustom' = $exportCustomTags
@@ -5320,6 +5374,18 @@ function Export-ConfigurationData {
             Write-Host "      Upload the configuration file in the Azure portal: open '$($script:ConfigData['StorageAccount'].Name)', then Containers, then '$($script:ConfigData['StorageAccount'].JsonContainerName)', then Upload" -ForegroundColor Yellow
         }
         Write-Host ""
+
+        # After the answer N to the question about the security groups, the administrator adds the accounts by hand.
+        $byHand = @($script:ConfigData['AccountsToAddByHand'] | Where-Object { $_ })
+        if ($byHand.Count -gt 0) {
+            Write-Host "Accounts to add to the security groups:" -ForegroundColor Yellow
+            Write-Host "  In the Microsoft Entra admin center, open Groups, then All groups, then each group, then Members, then Add members."
+            foreach ($entry in $byHand) {
+                Write-Host "  $($entry.Group):"
+                foreach ($account in @($entry.Accounts)) { Write-Host "    - $account" }
+            }
+            Write-Host ""
+        }
 
         # Without the storage account and the Key Vault, the administrator sends the files to Neologik.
         if (-not (Test-NeologikCreateStorageAndKeyVault)) {
@@ -6840,6 +6906,30 @@ function Start-NeologikOnboarding {
             }
         }
 
+        # Group membership with guest invitation. In a tenant whose sign-in policy asks for a sign-in at
+        # each Microsoft Graph request, each change to a security group asks for a sign-in. With N, the
+        # script adds no account to the security groups, and the completion summary lists the accounts to
+        # add by hand. The script reads the answer file first. An unattended run without the key adds the accounts.
+        $script:ConfigData['AddAccountsToGroups'] = $true
+        if (-not $script:ConfigData['SkipGuestInvitation']) {
+            $agAns = Get-AnswerBool 'addAccountsToGroups'
+            if ($null -ne $agAns) {
+                $script:ConfigData['AddAccountsToGroups'] = $agAns
+                Write-Log "Decision from the answer file: addAccountsToGroups=$agAns." -Level Info
+            }
+            elseif (-not $script:NonInteractiveMode) {
+                Write-Host ""
+                Write-Host "Add the Neologik accounts to the security groups?" -ForegroundColor Cyan
+                Write-Host "  Choose Y to let the script add the invited accounts and your own account to the" -ForegroundColor Gray
+                Write-Host "  security groups. Choose N when the sign-in policy of this tenant asks for a sign-in" -ForegroundColor Gray
+                Write-Host "  at each change to a security group. The script then adds no account, and the" -ForegroundColor Gray
+                Write-Host "  completion summary lists the accounts to add in the Microsoft Entra admin center." -ForegroundColor Gray
+                Write-Host "  (Y/n, default: Y): " -NoNewline -ForegroundColor Yellow
+                $agAnswer = Read-Host
+                $script:ConfigData['AddAccountsToGroups'] = -not ($agAnswer -match '^\s*(n|no)\s*$')
+            }
+        }
+
         # Existing accounts. The script asks only when the administrator declined invitation. You may have created
         # accounts for Neologik support staff, as guests or as members. The script can add those accounts
         # to the security groups and sends no invitation. The script reads the answer file first and then
@@ -6980,6 +7070,9 @@ function Start-NeologikOnboarding {
                         elseif ($script:ConfigData['AddExistingAccountsToGroups']) { "No. The script adds $(@($script:ConfigData['ExistingAccountEmails']).Count) existing accounts to the security groups" }
                         else { 'No (skipped)' }
         Write-SummaryRow 'Invite Neologik Guests' $guestSummary
+        if (-not $script:ConfigData['SkipGuestInvitation']) {
+            Write-SummaryRow 'Add Accounts to Groups' $(if (Test-NeologikAddAccountsToGroups) { 'Yes' } else { 'No. You add the accounts by hand after the onboarding' })
+        }
         if ($script:ConfigData['UseExistingServicePrincipal']) {
             Write-SummaryRow 'Deployment identity' "Created by you: $($script:ConfigData['ExistingServicePrincipalObjectId'])"
         }
@@ -7033,6 +7126,9 @@ function Start-NeologikOnboarding {
             # run therefore cannot store the client secret. Add the client secret to the Key Vault.
             if (-not $script:ConfigData.ContainsKey('SkipGuestInvitation')) {
                 $script:ConfigData['SkipGuestInvitation'] = $false
+            }
+            if (-not $script:ConfigData.ContainsKey('AddAccountsToGroups')) {
+                $script:ConfigData['AddAccountsToGroups'] = $true
             }
             if (-not $script:ConfigData.ContainsKey('UseExistingServicePrincipal')) {
                 $script:ConfigData['UseExistingServicePrincipal'] = $false
@@ -7152,9 +7248,7 @@ function Start-NeologikOnboarding {
         # Step 12b: The Platform Sign-in application. The script creates the application here, signed in as a Global
         # Administrator. The script can then assign the security groups to the application at onboarding.
         $null = New-NeologikNceAuthApp -SecurityGroups $securityGroups `
-            -DeploySpObjectId $appReg.ServicePrincipal.Id `
-            -KeyVaultName $keyVaultName `
-            -SkipClientSecret:(-not (Test-NeologikCreateStorageAndKeyVault))
+            -DeploySpObjectId $appReg.ServicePrincipal.Id
 
         # Step 12c: The agent identity blueprint. The script creates the agent identity blueprint here, signed in as a Global
         # Administrator. The deployment identity therefore needs no permission to

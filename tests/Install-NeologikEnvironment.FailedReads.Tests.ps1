@@ -20,7 +20,7 @@ BeforeAll {
     function Get-MgGroup { [CmdletBinding()] param($Filter, $GroupId) }
     function New-MgGroup { [CmdletBinding()] param($DisplayName, $Description, $MailEnabled, $SecurityEnabled, $MailNickname) }
     function Update-MgGroup { [CmdletBinding()] param($GroupId, $DisplayName, $Description) }
-    function Get-MgGroupMember { [CmdletBinding()] param($GroupId, $Filter) }
+    function Get-MgGroupMember { [CmdletBinding()] param($GroupId, [switch]$All, $PageSize, $Filter) }
     function New-MgGroupMember { [CmdletBinding()] param($GroupId, $DirectoryObjectId) }
 
     # The script under test: dot-sourced, so its functions are defined here and its guarded main entry does not run.

@@ -14,6 +14,8 @@ This document lists the versions of the Neologik onboarding kit. For each versio
 
 1. [Scripts in this version](#scripts-in-this-version)
 2. [Version 5.2.10](#version-5210)
+2. [Version 5.2.9](#version-529)
+2. [Version 5.2.8](#version-528)
 2. [Version 5.2.7](#version-527)
 2. [Version 5.2.6](#version-526)
 2. [Version 5.2.5](#version-525)
@@ -69,13 +71,13 @@ The table shows the version that the script reports.
 |---|---|---|
 | `Install-NeologikEnvironment.ps1` | v5.2.10 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
 
-The scripts for the tasks that follow onboarding (`Grant-NeologikAgentAccess.ps1`, `Export-NeologikCertificate.ps1`, `Register-NeologikResourceProviders.ps1`, `Upgrade-TeamsAppInstallations.ps1` and `Remove-NeologikDirectoryObjects.ps1`) are in the administrator tools repository, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools), from version 5.2.10. That repository holds the version history of those scripts from version 5.2.10. The entries below record the changes to those scripts up to version 5.2.7, the last version of the onboarding kit that held the scripts.
+The scripts for the tasks that follow onboarding (`Grant-NeologikAgentAccess.ps1`, `Export-NeologikCertificate.ps1`, `Register-NeologikResourceProviders.ps1`, `Upgrade-TeamsAppInstallations.ps1` and `Remove-NeologikDirectoryObjects.ps1`) are in the administrator tools repository, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools), from version 5.2.10. That repository holds the version history of those scripts from version 5.2.10. The entries below record the changes to those scripts up to version 5.2.9, the last version of the onboarding kit that held the scripts.
 
 ## Version 5.2.10
 
 **Date**: 2026-11-25
 
-This version is on the line of Neologik Platform v5.2. The scripts and guides for the tasks that follow onboarding moved to the administrator tools repository, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools). The onboarding script works as in version 5.2.7. The onboarding kit has no version 5.2.8 and no version 5.2.9: those versions changed the delegated provisioning edition only.
+This version is on the line of Neologik Platform v5.2. The scripts and guides for the tasks that follow onboarding moved to the administrator tools repository, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools). The onboarding script works as in version 5.2.9.
 
 | Item | Change |
 |---|---|
@@ -84,6 +86,31 @@ This version is on the line of Neologik Platform v5.2. The scripts and guides fo
 | `inputs-example.json` | The example answer file is in the folder `docs` |
 | `README.md`, `docs/FINISHING-STEPS-GUIDE.md` and `docs/TECHNICAL-REFERENCE.md` | The documents point at the administrator tools repository where they named a moved script or guide. The messages of the onboarding script do the same |
 | `Install-NeologikEnvironment.ps1` | The version of the onboarding kit is v5.2.10 |
+
+## Version 5.2.9
+
+**Date**: 2026-11-25
+
+This version is on the line of Neologik Platform v5.2. The onboarding script adds the accounts to each security group with one Microsoft Graph request for up to 20 accounts, and asks whether to add the accounts.
+
+| Item | Change |
+|---|---|
+| `Install-NeologikEnvironment.ps1` | The onboarding script reads the members of each security group once, then adds the missing accounts with one Microsoft Graph request for up to 20 accounts. After a refused request, the onboarding script adds the accounts of that request one at a time, so that one account cannot block the others |
+| `Install-NeologikEnvironment.ps1` | With guest invitation, the onboarding script asks "Add the Neologik accounts to the security groups?" With `N`, the onboarding script adds no account, and the completion summary lists the accounts to add in the Microsoft Entra admin center. The key in the answer file is `addAccountsToGroups`, `true` by default |
+| `README.md`, `docs/FULL-REFERENCE.md`, `docs/TECHNICAL-REFERENCE.md` and `inputs-example.json` | The documents describe the question and the key in the answer file |
+| `Install-NeologikEnvironment.ps1` and `Grant-NeologikAgentAccess.ps1` | The version of the onboarding kit is v5.2.9 |
+
+## Version 5.2.8
+
+**Date**: 2026-11-25
+
+This version is on the line of Neologik Platform v5.2. The onboarding script creates no client secret of the Platform Sign-in application. The Neologik Platform needs no client secret of the Platform Sign-in application.
+
+| Item | Change |
+|---|---|
+| `Install-NeologikEnvironment.ps1` | The onboarding script creates no client secret of the Platform Sign-in application after either answer, and stores no secret `sp-admin-<solution name>-auth-secret` in the Key Vault |
+| `docs/FULL-REFERENCE.md`, `docs/TECHNICAL-REFERENCE.md` and `docs/secure-overview.md` | The documents list one client secret, of the deployment identity |
+| `Install-NeologikEnvironment.ps1` and `Grant-NeologikAgentAccess.ps1` | The version of the onboarding kit is v5.2.8 |
 
 ## Version 5.2.7
 

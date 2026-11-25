@@ -132,8 +132,9 @@ When the answer file holds the organisation code, the organisation name and the 
 | `resourceTagsCustom` | Further tags, written as an object or as a string of `key=value` pairs |
 | `solutionName`, `solutionShortName` | The solution name and the short name. See [Naming](#naming) |
 | `resourceGroupName`<br>`keyVaultName`<br>`storageAccountName`<br>`scriptRunnerIdentityName`<br>`sqlIdentityName`<br>`directoryIdentityName`<br>`systemTaskIdentityName` | Names of your choice for the seven resources |
-| `createStorageAndKeyVault` | `true`, the default, to create the storage account and the Key Vault. `false` to create neither and upload no file. The onboarding script then writes the client secret of the deployment identity to `NeologikDeploymentSecret-<short name>.json`, creates no client secret of the Platform Sign-in application, and reads no `storageAccountName` |
+| `createStorageAndKeyVault` | `true`, the default, to create the storage account and the Key Vault. `false` to create neither and upload no file. The onboarding script then writes the client secret of the deployment identity to `NeologikDeploymentSecret-<short name>.json` and reads no `storageAccountName` |
 | `skipGuestInvitation` | `true` to invite no guest |
+| `addAccountsToGroups` | `true`, the default, to add the invited accounts and the signed-in user to the four security groups. `false` to add no account: the completion summary then lists the accounts to add by hand. The onboarding script reads this key only when `skipGuestInvitation` is `false` |
 | `addExistingAccountsToGroups` | `true` to add existing accounts to the security groups. The onboarding script reads this key only when `skipGuestInvitation` is `true` |
 | `existingAccountEmails` | The email addresses of the existing accounts. Without this key, the onboarding script uses the addresses in `NeologikGuestUsers.txt` |
 | `useExistingServicePrincipal` | `true` to use a deployment service principal that you created |
@@ -284,6 +285,8 @@ When you choose invitation, the onboarding script invites each address in `Neolo
 | The onboarding script ignores a blank line |
 | A line that begins with `#` is a comment |
 
+When you accept invitation, the onboarding script asks "Add the Neologik accounts to the security groups?" With `Y`, the onboarding script adds the invited accounts and your own account to the four security groups, with one Microsoft Graph request for up to 20 accounts. With `N`, the onboarding script adds no account, and the completion summary lists the accounts to add in the Microsoft Entra admin center. Choose `N` when the sign-in policy of your tenant asks for a sign-in at each change to a security group.
+
 When you decline invitation, the onboarding script asks whether to add existing accounts to the security groups. The onboarding script sends no invitation. The onboarding script finds each existing account by the mail address, the user principal name or another mail address of the account. The onboarding script reports an address that matches no account and continues.
 
 Each account that you invite or add joins all four security groups. One of the four is the group `Neologik Admin User Group - <short name>`. List only the accounts that need Neologik administration and support access.
@@ -338,7 +341,7 @@ The onboarding script creates the application `Neologik Platform Sign-in - <shor
 | Sign-in audience | Multi-tenant. Neologik support staff can then sign in with an account of the Neologik tenant, when you allow that tenant |
 | Redirect address | `https://<host>/nce` |
 | Group claims | The security groups assigned to the Platform Sign-in application |
-| Client secret | The onboarding script creates a client secret when the Key Vault holds no client secret for the Platform Sign-in application. The client secret is valid for 365 days. The onboarding script stores the client secret in the Key Vault, as the secret `sp-admin-<solution name>-auth-secret` |
+| Client secret | None. The Neologik Platform needs no client secret of the Platform Sign-in application, so the onboarding script creates none |
 
 The onboarding script declares no permission on the Platform Sign-in application and gives no consent. A Global Administrator gives the consent after the deployment, as described in [FINISHING-STEPS-GUIDE.md](FINISHING-STEPS-GUIDE.md).
 
