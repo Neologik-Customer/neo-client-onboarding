@@ -115,7 +115,7 @@ Context 'The answer file' {
     }
 
     It 'holds the answer documentAnalysisRegion in the example answer file' {
-        $example = Get-Content -Raw (Join-Path (Split-Path -Parent $PSScriptRoot) 'inputs-example.json') | ConvertFrom-Json
+        $example = Get-Content -Raw (Join-Path (Split-Path -Parent $PSScriptRoot) 'docs' 'inputs-example.json') | ConvertFrom-Json
         $example.PSObject.Properties.Name | Should -Contain 'documentAnalysisRegion'
     }
 }

@@ -419,7 +419,7 @@ Azure takes some minutes to register a resource provider. The onboarding script 
 5. The onboarding script then submits the registrations of the other resource providers and the preview feature.
 6. The onboarding script confirms every registration, then writes the configuration file again and uploads the configuration file and the full log again.
 
-A registration can still be in progress at the end of the run. The onboarding script then lists the resource provider before the completion summary. The configuration file lists the resource provider under `ResourceProvidersPending`. Run this command before the deployment:
+A registration can still be in progress at the end of the run. The onboarding script then lists the resource provider before the completion summary. The configuration file lists the resource provider under `ResourceProvidersPending`. Run this command from the folder of the administrator tools, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools), before the deployment:
 
 ```powershell
 .\Register-NeologikResourceProviders.ps1
@@ -470,7 +470,7 @@ Neologik provides the environment's TLS certificate. Your own certificate is use
 | Source | What happens |
 |---|---|
 | A Neologik-managed certificate, the default | Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, proves control of the host name over HTTP at the path `/.well-known/acme-challenge/` of the environment, installs the certificate once the DNS record for the host name points at the environment, and renews the certificate every 60 days. Neologik's central Key Vault holds the certificate and the private key. Where your DNS zone publishes CAA records, a record that allows `sectigo.com` is needed; a zone without CAA records needs no change |
-| Your own certificate, only when your organisation's policy requires it | You provide the certificate by one of the two methods below. [PFX-CERT-GUIDE.md](PFX-CERT-GUIDE.md) explains how to prepare the PFX file |
+| Your own certificate, only when your organisation's policy requires it | You provide the certificate by one of the two methods below. [PFX-CERT-GUIDE.md](https://github.com/Neologik-Customer/neo-client-admin-tools/blob/main/docs/PFX-CERT-GUIDE.md) explains how to prepare the PFX file |
 
 Your own certificate must contain the server certificate, the intermediate certificates and the private key.
 

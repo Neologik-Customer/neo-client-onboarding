@@ -45,14 +45,5 @@ NeologikCheckpoint.json
 # The client secret file that the onboarding script writes after the answer N to the storage and Key Vault question
 NeologikDeploymentSecret-*.json
 
-# Files written by Grant-NeologikAgentAccess.ps1
-Neologik_AgentAccess_*.json
-NeologikAgentAccess_*.log
-# Files written by the environment access script of onboarding kit versions up to 5.0.14
-Neologik_EnvironmentAccess_*.json
-# Grants files supplied for Grant-NeologikAgentAccess.ps1
-agent-grants-*.json
-mailbox-grants-*.json
-
 # Test output
 testResults.xml
