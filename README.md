@@ -214,6 +214,7 @@ Each question shows a default value or an example. Press Enter to accept a defau
 | Apply Azure resource tags to created resources? | `true` to tag each resource that the onboarding script creates. The tags are Vendor, ApplicationName, ManagedBy, Environment, Solution and DeploymentDate. Choose `true` when an Azure Policy in your subscription refuses a resource without tags | `true` |
 | Custom resource tags | Further tags, written as `key=value` pairs separated by commas. Press Enter for no custom tags. A custom tag replaces a standard tag of the same name | None |
 | Invite Neologik guest users into this tenant? | `Y` to invite the accounts in `NeologikGuestUsers.txt`. The onboarding script shows the accounts first. You can then add further addresses, one on each line. `N` when you create accounts for Neologik support staff in your own tenant | `Y` |
+| Add the Neologik accounts to the security groups? | The onboarding script asks this question only after the answer `Y` to the invitation question. `Y` to let the onboarding script add the invited accounts and your own account to the four security groups. `N` when the sign-in policy of your tenant asks for a sign-in at each change to a security group. The onboarding script then adds no account, and the completion summary lists the accounts to add in the Microsoft Entra admin center | `Y` |
 | Add existing accounts to the security groups? | The onboarding script asks this question only after the answer `N` to the invitation question. `Y` to add accounts that you have already created. The onboarding script takes the accounts from `NeologikGuestUsers.txt` or from the prompt, and sends no invitation. The onboarding script reports an address that matches no account and continues | `N` |
 | Use a service principal you have already created for deployment? | `Y` when you created the deployment service principal yourself, as described in [CREATE-SP-GUIDE.md](docs/CREATE-SP-GUIDE.md). Have the object ID of the enterprise application ready | `N` |
 
@@ -222,6 +223,8 @@ The onboarding script asks no question about agents. A platform operator creates
 ### Accounts added to the security groups
 
 Each account that you invite or add through these questions joins all four Neologik security groups. One of the four is the group `Neologik Admin User Group - <short name>`, which holds Azure administration roles on the resource group.
+
+After the answer `N` to the question "Add the Neologik accounts to the security groups?", the completion summary lists the accounts for each security group. Add the accounts in the Microsoft Entra admin center: open **Groups**, then **All groups**, then each group, then **Members**, then **Add members**.
 
 List only the accounts that need Neologik administration and support access. Add your own users after the deployment, as described in [FINISHING-STEPS-GUIDE.md](docs/FINISHING-STEPS-GUIDE.md).
 
