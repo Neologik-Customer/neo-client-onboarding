@@ -132,7 +132,7 @@ When the answer file holds the organisation code, the organisation name and the 
 | `resourceTagsCustom` | Further tags, written as an object or as a string of `key=value` pairs |
 | `solutionName`, `solutionShortName` | The solution name and the short name. See [Naming](#naming) |
 | `resourceGroupName`<br>`keyVaultName`<br>`storageAccountName`<br>`scriptRunnerIdentityName`<br>`sqlIdentityName`<br>`directoryIdentityName`<br>`systemTaskIdentityName` | Names of your choice for the seven resources |
-| `createStorageAndKeyVault` | `true`, the default, to create the storage account and the Key Vault. `false` to create neither and upload no file. The onboarding script then writes the client secret of the deployment identity to `NeologikDeploymentSecret-<short name>.json`, creates no client secret of the Platform Sign-in application, and reads no `storageAccountName` |
+| `createStorageAndKeyVault` | `true`, the default, to create the storage account and the Key Vault. `false` to create neither and upload no file. The onboarding script then writes the client secret of the deployment identity to `NeologikDeploymentSecret-<short name>.json` and reads no `storageAccountName` |
 | `skipGuestInvitation` | `true` to invite no guest |
 | `addExistingAccountsToGroups` | `true` to add existing accounts to the security groups. The onboarding script reads this key only when `skipGuestInvitation` is `true` |
 | `existingAccountEmails` | The email addresses of the existing accounts. Without this key, the onboarding script uses the addresses in `NeologikGuestUsers.txt` |
@@ -338,7 +338,7 @@ The onboarding script creates the application `Neologik Platform Sign-in - <shor
 | Sign-in audience | Multi-tenant. Neologik support staff can then sign in with an account of the Neologik tenant, when you allow that tenant |
 | Redirect address | `https://<host>/nce` |
 | Group claims | The security groups assigned to the Platform Sign-in application |
-| Client secret | The onboarding script creates a client secret when the Key Vault holds no client secret for the Platform Sign-in application. The client secret is valid for 365 days. The onboarding script stores the client secret in the Key Vault, as the secret `sp-admin-<solution name>-auth-secret` |
+| Client secret | None. The Neologik Platform needs no client secret of the Platform Sign-in application, so the onboarding script creates none |
 
 The onboarding script declares no permission on the Platform Sign-in application and gives no consent. A Global Administrator gives the consent after the deployment, as described in [FINISHING-STEPS-GUIDE.md](FINISHING-STEPS-GUIDE.md).
 

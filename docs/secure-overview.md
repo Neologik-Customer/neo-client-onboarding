@@ -73,13 +73,12 @@ A Global Administrator gives the consent after the deployment, as described in [
 
 ## Secrets
 
-The onboarding script creates two client secrets. Each client secret is valid for 365 days. The onboarding script stores both client secrets in your Key Vault.
+The onboarding script creates one client secret, for the deployment identity. The client secret is valid for 365 days. With the answer Y to "Create the storage account and the Key Vault?", the onboarding script stores the client secret in your Key Vault. With the answer N, the onboarding script writes the client secret to the file `NeologikDeploymentSecret-<short name>.json`, which only the signed-in user can read.
 
 | Client secret | Name of the secret in the Key Vault |
 |---|---|
 | Client secret of the deployment identity | `neologik-deployment-service-principle-secret` |
-| Client secret of the Platform Sign-in application | `sp-admin-<solution name>-auth-secret` |
 
-The onboarding script never prints a client secret. The onboarding script never writes a client secret to the log or to a file.
+The onboarding script never prints a client secret, and never writes a client secret to the log.
 
 The TLS certificate is separate from the client secrets. Neologik provides and renews the certificate by default, and your Key Vault holds nothing for the certificate. Only when your organisation's policy requires your own certificate does an administrator import the certificate into your Key Vault. Neologik then copies the certificate, private key included, into Neologik's central Key Vault. Each deployment of the ingress reads the certificate from Neologik's central Key Vault.
