@@ -13,6 +13,7 @@ This document lists the versions of the Neologik onboarding kit. For each versio
 ## Contents
 
 1. [Scripts in this version](#scripts-in-this-version)
+2. [Version 5.2.10](#version-5210)
 2. [Version 5.2.7](#version-527)
 2. [Version 5.2.6](#version-526)
 2. [Version 5.2.5](#version-525)
@@ -66,9 +67,23 @@ The table shows the version that the script reports.
 
 | Script | Version of the script | Purpose |
 |---|---|---|
-| `Install-NeologikEnvironment.ps1` | v5.2.7 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
+| `Install-NeologikEnvironment.ps1` | v5.2.10 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
 
-The scripts for the tasks that follow onboarding (`Grant-NeologikAgentAccess.ps1`, `Export-NeologikCertificate.ps1`, `Register-NeologikResourceProviders.ps1`, `Upgrade-TeamsAppInstallations.ps1` and `Remove-NeologikDirectoryObjects.ps1`) are in the administrator tools repository, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools), from version 5.2.7. That repository holds the version history of those scripts from version 5.2.7. The entries below record the changes to those scripts up to version 5.2.7.
+The scripts for the tasks that follow onboarding (`Grant-NeologikAgentAccess.ps1`, `Export-NeologikCertificate.ps1`, `Register-NeologikResourceProviders.ps1`, `Upgrade-TeamsAppInstallations.ps1` and `Remove-NeologikDirectoryObjects.ps1`) are in the administrator tools repository, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools), from version 5.2.10. That repository holds the version history of those scripts from version 5.2.10. The entries below record the changes to those scripts up to version 5.2.7, the last version of the onboarding kit that held the scripts.
+
+## Version 5.2.10
+
+**Date**: 2026-11-25
+
+This version is on the line of Neologik Platform v5.2. The scripts and guides for the tasks that follow onboarding moved to the administrator tools repository, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools). The onboarding script works as in version 5.2.7. The onboarding kit has no version 5.2.8 and no version 5.2.9: those versions changed the delegated provisioning edition only.
+
+| Item | Change |
+|---|---|
+| `Grant-NeologikAgentAccess.ps1`, `Export-NeologikCertificate.ps1`, `Register-NeologikResourceProviders.ps1`, `Upgrade-TeamsAppInstallations.ps1` and `Remove-NeologikDirectoryObjects.ps1` | Moved to the administrator tools repository. The onboarding kit holds the onboarding script only. Download the administrator tools when a task that follows onboarding applies |
+| `docs/GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md`, `docs/AGENT-ACCOUNT-ACCESS-GUIDE.md`, `docs/PFX-CERT-GUIDE.md`, `docs/TEAMS-APP-UPGRADE-GUIDE.md` and `docs/UNINSTALL-GUIDE.md` | Moved to the administrator tools repository |
+| `inputs-example.json` | The example answer file is in the folder `docs` |
+| `README.md`, `docs/FINISHING-STEPS-GUIDE.md` and `docs/TECHNICAL-REFERENCE.md` | The documents point at the administrator tools repository where they named a moved script or guide. The messages of the onboarding script do the same |
+| `Install-NeologikEnvironment.ps1` | The version of the onboarding kit is v5.2.10 |
 
 ## Version 5.2.7
 
