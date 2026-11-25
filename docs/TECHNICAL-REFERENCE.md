@@ -134,6 +134,7 @@ When the answer file holds the organisation code, the organisation name and the 
 | `resourceGroupName`<br>`keyVaultName`<br>`storageAccountName`<br>`scriptRunnerIdentityName`<br>`sqlIdentityName`<br>`directoryIdentityName`<br>`systemTaskIdentityName` | Names of your choice for the seven resources |
 | `createStorageAndKeyVault` | `true`, the default, to create the storage account and the Key Vault. `false` to create neither and upload no file. The onboarding script then writes the client secret of the deployment identity to `NeologikDeploymentSecret-<short name>.json` and reads no `storageAccountName` |
 | `skipGuestInvitation` | `true` to invite no guest |
+| `addAccountsToGroups` | `true`, the default, to add the invited accounts and the signed-in user to the four security groups. `false` to add no account: the completion summary then lists the accounts to add by hand. The onboarding script reads this key only when `skipGuestInvitation` is `false` |
 | `addExistingAccountsToGroups` | `true` to add existing accounts to the security groups. The onboarding script reads this key only when `skipGuestInvitation` is `true` |
 | `existingAccountEmails` | The email addresses of the existing accounts. Without this key, the onboarding script uses the addresses in `NeologikGuestUsers.txt` |
 | `useExistingServicePrincipal` | `true` to use a deployment service principal that you created |
@@ -283,6 +284,8 @@ When you choose invitation, the onboarding script invites each address in `Neolo
 | One address on each line |
 | The onboarding script ignores a blank line |
 | A line that begins with `#` is a comment |
+
+When you accept invitation, the onboarding script asks "Add the Neologik accounts to the security groups?" With `Y`, the onboarding script adds the invited accounts and your own account to the four security groups, with one Microsoft Graph request for up to 20 accounts. With `N`, the onboarding script adds no account, and the completion summary lists the accounts to add in the Microsoft Entra admin center. Choose `N` when the sign-in policy of your tenant asks for a sign-in at each change to a security group.
 
 When you decline invitation, the onboarding script asks whether to add existing accounts to the security groups. The onboarding script sends no invitation. The onboarding script finds each existing account by the mail address, the user principal name or another mail address of the account. The onboarding script reports an address that matches no account and continues.
 
