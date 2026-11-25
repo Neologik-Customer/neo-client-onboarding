@@ -228,7 +228,7 @@ $WarningPreference = 'Continue'
 
 # The version of the onboarding kit. The script records the version on the resource group, in the tag NeologikOnboardingKit.
 # The configuration file records the same version, in the field KitVersion.
-$script:KitVersion = 'v5.2.9'
+$script:KitVersion = 'v5.2.10'
 
 # The version of the onboarding script is the version of the onboarding kit, so the two versions never differ.
 # The script prints the version when a run starts. The configuration file records the version in the field ScriptVersion.
@@ -4633,7 +4633,7 @@ function Complete-ResourceProviderRegistration {
     Write-Host ""
     Write-Host "  These registrations are not yet complete. Azure completes the registrations without further action:" -ForegroundColor Yellow
     $remaining | ForEach-Object { Write-Host "     - $_" -ForegroundColor Yellow }
-    Write-Host "  Before the deployment, run Register-NeologikResourceProviders.ps1 on this subscription to confirm the registrations." -ForegroundColor Gray
+    Write-Host "  Before the deployment, run Register-NeologikResourceProviders.ps1 from the neo-client-admin-tools repository on this subscription to confirm the registrations." -ForegroundColor Gray
     Write-Host "  The configuration file lists the registrations under ResourceProvidersPending." -ForegroundColor Gray
     Write-Host ""
     Write-Log "Resource provider registrations still in progress: $($remaining -join ', ')" -Level Warning
@@ -5407,7 +5407,7 @@ function Export-ConfigurationData {
         Write-Host "       from the certificate authority ZeroSSL and renews it every 60 days. Nothing to import."
         Write-Host "       When your DNS zone publishes CAA records, add one that allows sectigo.com."
         Write-Host "     Your own certificate, by ONE of two methods:"
-        Write-Host "     docs\PFX-CERT-GUIDE.md describes how to create the .pfx file."
+        Write-Host "     PFX-CERT-GUIDE.md in the neo-client-admin-tools repository describes how to create the .pfx file."
         Write-Host "     Method 1: import the .pfx file into the Key Vault as a certificate."
         Write-Host "       In the Azure portal, portal.azure.com, open the Key Vault"
         Write-Host "       '$($script:ConfigData['KeyVault'].Name)', then Certificates, then Generate/Import."

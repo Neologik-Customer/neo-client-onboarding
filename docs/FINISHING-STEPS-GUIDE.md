@@ -12,7 +12,7 @@ Complete the five steps in the order shown. Step 2 needs the DNS record from ste
 | [2. Give administrator consent](#step-2-give-administrator-consent) | A Global Administrator | Allows each sign-in application to sign in your users |
 | [3. Publish the Teams app](#step-3-publish-the-teams-app) | A Teams Administrator | Makes the agent available in Microsoft Teams |
 | [4. Give users access](#step-4-give-users-access) | A Groups Administrator or a Global Administrator | Adds users to the security groups |
-| [5. Give agent accounts access](#step-5-give-agent-accounts-access) | An administrator of Microsoft 365. [AGENT-ACCOUNT-ACCESS-GUIDE.md](AGENT-ACCOUNT-ACCESS-GUIDE.md) names the role for each task | Gives an agent account access to a mailbox, a site or a team. Applies only when an agent works unattended |
+| [5. Give agent accounts access](#step-5-give-agent-accounts-access) | An administrator of Microsoft 365. [AGENT-ACCOUNT-ACCESS-GUIDE.md](https://github.com/Neologik-Customer/neo-client-admin-tools/blob/main/docs/AGENT-ACCOUNT-ACCESS-GUIDE.md) names the role for each task | Gives an agent account access to a mailbox, a site or a team. Applies only when an agent works unattended |
 
 ## Contents
 
@@ -49,7 +49,7 @@ Steps 1 to 4 need these roles.
 | Teams Administrator | Step 3 |
 | Groups Administrator or Global Administrator | Step 4 |
 
-[AGENT-ACCOUNT-ACCESS-GUIDE.md](AGENT-ACCOUNT-ACCESS-GUIDE.md) names the role for each task of step 5.
+[AGENT-ACCOUNT-ACCESS-GUIDE.md](https://github.com/Neologik-Customer/neo-client-admin-tools/blob/main/docs/AGENT-ACCOUNT-ACCESS-GUIDE.md) names the role for each task of step 5.
 
 `<short name>` stands for the short name of the environment, for example `abcprd01`. The completion summary of the onboarding script shows the short name.
 
@@ -192,7 +192,7 @@ Step 5 applies only when an agent works unattended. An agent works unattended wh
 
 An agent that works unattended has an agent account in your Microsoft Entra directory. An administrator assigns a licence to the agent account. An administrator then gives the agent account access to the mailbox, the site or the team.
 
-[AGENT-ACCOUNT-ACCESS-GUIDE.md](AGENT-ACCOUNT-ACCESS-GUIDE.md) gives the instructions.
+[AGENT-ACCOUNT-ACCESS-GUIDE.md](https://github.com/Neologik-Customer/neo-client-admin-tools/blob/main/docs/AGENT-ACCOUNT-ACCESS-GUIDE.md) gives the instructions.
 
 ## Checklist
 
@@ -215,9 +215,9 @@ When the checklist is complete, follow these steps.
 
 ## Later changes
 
-When an agent or an App is to work unattended in Microsoft 365, a Global Administrator runs the grants script, `Grant-NeologikAgentAccess.ps1`, with the agent grants file and the mailbox grants file. The agent grants file lists the grants to agent users. A platform operator downloads the agent grants file from the **Admin** page of the Neologik Admin Tool. The mailbox grants file lists the mailbox grants of the email channels. Neologik sends the mailbox grants file. The Global Administrator runs the grants script again whenever either file changes.
+When an agent or an App is to work unattended in Microsoft 365, a Global Administrator runs the grants script, `Grant-NeologikAgentAccess.ps1`, with the agent grants file and the mailbox grants file. The grants script is in the administrator tools repository, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools). The agent grants file lists the grants to agent users. A platform operator downloads the agent grants file from the **Admin** page of the Neologik Admin Tool. The mailbox grants file lists the mailbox grants of the email channels. Neologik sends the mailbox grants file. The Global Administrator runs the grants script again whenever either file changes.
 
-[GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md](GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md) explains three subjects:
+[GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md](https://github.com/Neologik-Customer/neo-client-admin-tools/blob/main/docs/GRANT-AGENT-ACCESS-SCRIPT-GUIDE.md) explains three subjects:
 
 - what the grants script applies
 - what the sign-in asks you to approve
@@ -244,7 +244,7 @@ The times in the table are the default windows. Neologik Support can change a wi
 |---|---|---|
 | The host name does not resolve | The DNS record has not reached your resolver, or the DNS record is in the wrong zone | Check the DNS record with your DNS provider. Wait for the TTL to pass. On Windows, the command `ipconfig /flushdns` clears the local cache |
 | A DNS lookup of the host name returns another target | The value of the DNS record is wrong | Correct the DNS record |
-| The browser reports a certificate error | The TLS certificate is for another host name, or the certificate chain is incomplete | Tell Neologik. When you provided your own certificate, also check it against [PFX-CERT-GUIDE.md](PFX-CERT-GUIDE.md) |
+| The browser reports a certificate error | The TLS certificate is for another host name, or the certificate chain is incomplete | Tell Neologik. When you provided your own certificate, also check it against [PFX-CERT-GUIDE.md](https://github.com/Neologik-Customer/neo-client-admin-tools/blob/main/docs/PFX-CERT-GUIDE.md) |
 | A user sees the message "Need admin approval" | No Global Administrator has given administrator consent for the sign-in application | Open the consent link for the sign-in application, as described in step 2 |
 | A consent link reports an error | A Global Administrator opened the consent link before the host name resolved, or signed in to the wrong tenant | Complete step 1. Check the tenant that you signed in to. Open the consent link again |
 | The agent refuses a user | The user is not a member of the security group of the agent | Add the user to the security group, as described in step 4 |

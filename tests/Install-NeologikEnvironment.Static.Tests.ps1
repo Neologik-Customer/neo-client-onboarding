@@ -68,7 +68,7 @@ It 'records this version of the onboarding kit only after the steps of this vers
 }
 
 It 'ships an example answer file that names the agent registration identity and no environment name' {
-    $json = Get-Content -Raw (Join-Path (Split-Path -Parent $PSScriptRoot) 'inputs-example.json') | ConvertFrom-Json
+    $json = Get-Content -Raw (Join-Path (Split-Path -Parent $PSScriptRoot) 'docs' 'inputs-example.json') | ConvertFrom-Json
     $json.PSObject.Properties.Name | Should -Contain 'directoryIdentityName'
     $json.PSObject.Properties.Name | Should -Not -Contain 'environmentName'
 }
@@ -124,7 +124,7 @@ It 'asks no question about a cost report' {
 }
 
 It 'ships an example answer file that parses and names no cost report recipient' {
-    $json = Get-Content -Raw (Join-Path (Split-Path -Parent $PSScriptRoot) 'inputs-example.json') | ConvertFrom-Json
+    $json = Get-Content -Raw (Join-Path (Split-Path -Parent $PSScriptRoot) 'docs' 'inputs-example.json') | ConvertFrom-Json
     $json.PSObject.Properties.Name | Should -Not -Contain 'budgetCostReportEmailRecipients'
 }
 

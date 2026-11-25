@@ -71,7 +71,7 @@ Context 'The answer' {
     }
 
     It 'holds the key createStorageAndKeyVault in the example answer file, with the value true' {
-        $example = Get-Content -Raw (Join-Path (Split-Path -Parent $PSScriptRoot) 'inputs-example.json') | ConvertFrom-Json
+        $example = Get-Content -Raw (Join-Path (Split-Path -Parent $PSScriptRoot) 'docs' 'inputs-example.json') | ConvertFrom-Json
         $example.createStorageAndKeyVault | Should -BeTrue
     }
 }
