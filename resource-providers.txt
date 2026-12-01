@@ -41,6 +41,7 @@ Microsoft.Search
 Microsoft.CognitiveServices
 Microsoft.MachineLearningServices
 Microsoft.VideoIndexer
+Microsoft.Maps
 Microsoft.Fabric
 
 # Monitoring, alerting and support

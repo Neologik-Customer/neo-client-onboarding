@@ -13,6 +13,7 @@ This document lists the versions of the Neologik onboarding kit. For each versio
 ## Contents
 
 1. [Scripts in this version](#scripts-in-this-version)
+2. [Version 5.2.11](#version-5211)
 2. [Version 5.2.10](#version-5210)
 2. [Version 5.2.9](#version-529)
 2. [Version 5.2.8](#version-528)
@@ -69,9 +70,20 @@ The table shows the version that the script reports.
 
 | Script | Version of the script | Purpose |
 |---|---|---|
-| `Install-NeologikEnvironment.ps1` | v5.2.10 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
+| `Install-NeologikEnvironment.ps1` | v5.2.11 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
 
 The scripts for the tasks that follow onboarding (`Grant-NeologikAgentAccess.ps1`, `Export-NeologikCertificate.ps1`, `Register-NeologikResourceProviders.ps1`, `Upgrade-TeamsAppInstallations.ps1` and `Remove-NeologikDirectoryObjects.ps1`) are in the administrator tools repository, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools), from version 5.2.10. That repository holds the version history of those scripts from version 5.2.10. The entries below record the changes to those scripts up to version 5.2.9, the last version of the onboarding kit that held the scripts.
+
+## Version 5.2.11
+
+**Date**: 2026-12-01
+
+This version is on the line of Neologik Platform v5.2. The onboarding script registers the resource provider of Azure Maps, which the Azure Maps App needs. For an environment onboarded with an earlier version, `Register-NeologikResourceProviders.ps1` of the administrator tools, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools), registers the resource provider from version 5.2.11.
+
+| Item | Change |
+|---|---|
+| `resource-providers.txt` | Lists `Microsoft.Maps`. The onboarding script registers the resource provider with the others, so the Azure Maps App can create the environment's Azure Maps account |
+| `Install-NeologikEnvironment.ps1` | The version of the onboarding kit is v5.2.11 |
 
 ## Version 5.2.10
 
