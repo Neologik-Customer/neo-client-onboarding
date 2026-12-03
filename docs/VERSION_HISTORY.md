@@ -13,6 +13,7 @@ This document lists the versions of the Neologik onboarding kit. For each versio
 ## Contents
 
 1. [Scripts in this version](#scripts-in-this-version)
+2. [Version 5.2.12](#version-5212)
 2. [Version 5.2.11](#version-5211)
 2. [Version 5.2.10](#version-5210)
 2. [Version 5.2.9](#version-529)
@@ -70,9 +71,20 @@ The table shows the version that the script reports.
 
 | Script | Version of the script | Purpose |
 |---|---|---|
-| `Install-NeologikEnvironment.ps1` | v5.2.11 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
+| `Install-NeologikEnvironment.ps1` | v5.2.12 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
 
 The scripts for the tasks that follow onboarding (`Grant-NeologikAgentAccess.ps1`, `Export-NeologikCertificate.ps1`, `Register-NeologikResourceProviders.ps1`, `Upgrade-TeamsAppInstallations.ps1` and `Remove-NeologikDirectoryObjects.ps1`) are in the administrator tools repository, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools), from version 5.2.10. That repository holds the version history of those scripts from version 5.2.10. The entries below record the changes to those scripts up to version 5.2.9, the last version of the onboarding kit that held the scripts.
+
+## Version 5.2.12
+
+**Date**: 2026-12-03
+
+This version is on the line of Neologik Platform v5.2. The analytics reporting guide lists the website certificate that the reporting component reads, and lists everything that the component reports about the schedule of your cluster. The onboarding script is unchanged apart from the version number.
+
+| Item | Change |
+|---|---|
+| `docs/ANALYTICS-REPORTING-GUIDE.md` | Lists the website certificate: the thumbprint, the expiry date, the subject and the issuer of the certificate that your environment's web address presents, with daily counts of three certificate checks. The **Schedule** row also lists the time zone, the number of minutes after each start during which readings are ignored, and the time the component last started |
+| `Install-NeologikEnvironment.ps1` | The version of the onboarding kit is v5.2.12 |
 
 ## Version 5.2.11
 
