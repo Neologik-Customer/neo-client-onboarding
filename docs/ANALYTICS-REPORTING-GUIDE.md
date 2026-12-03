@@ -42,6 +42,7 @@ Most reported items are counts, totals, timestamps and fixed labels. The other i
 | Category | Examples |
 |---|---|
 | Service health | Running components and their versions, restart counts, pending workloads, resource saturation, warning events by reason |
+| Website certificate | The certificate that your environment's web address presents: the thumbprint, the expiry date, the subject and the issuer. A website certificate is public and holds no secret. Daily counts of three certificate checks: a certificate close to its expiry date, a certificate that differs from the one Neologik records for your environment, and a renewal that did not complete for a certificate that Neologik manages |
 | Configuration inventory | Names, types and status of agents, applications, channels, tools and search indexes. The data classification tier of each agent |
 | Configuration changes | What changed and when. The display name of the operator account that made the change. The object id of the account stands in when the sign-in token holds no display name. A change by an application shows the client id of the application. A change by the platform shows a fixed label. Never the old or new values |
 | Outstanding tasks | One entry for each deployment step that waits for your administrator or for Neologik. Each entry holds the type of the task, the owner, the status and the date the task began. Each entry also holds the kind, the id and the name of the object. An entry can also hold the id of the related App or agent. The total of tasks for each owner. Never the instruction text or a consent link |
@@ -51,7 +52,7 @@ Most reported items are counts, totals, timestamps and fixed labels. The other i
 | Faults and errors | Error and warning patterns with daily counts: exception type names, method names, event reasons and status codes. The name of the service, the Azure resource or the host that a fault concerns |
 | Message patterns | Error and warning messages, cut to 200 characters. The masking runs inside your environment. The masking replaces email addresses, pod names, web addresses, file names, GUIDs, hexadecimal values and numbers. Other words of the message stay in the pattern |
 | Document processing | Per search index: file counts, sizes and error counts |
-| Schedule | The start and stop times and days of the cluster of your environment |
+| Schedule | The start and stop times and days of the cluster of your environment, with the time zone and the number of minutes after each start during which readings are ignored. The time the component last started |
 | Automatic updates | The settings of the automatic update window. One entry for each update window. Each entry holds the kind of update, the outcome and the target release. Each entry also holds a link to the update run and a short message about the outcome |
 
 Agent and search index display names are reported so that Neologik staff can discuss "the Finance agent" with you rather than an identifier. You may ask Neologik to withhold display names.
