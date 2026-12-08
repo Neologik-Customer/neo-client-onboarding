@@ -81,4 +81,4 @@ The onboarding script creates one client secret, for the deployment identity. Th
 
 The onboarding script never prints a client secret, and never writes a client secret to the log.
 
-The TLS certificate is separate from the client secrets. Neologik provides and renews the certificate by default, and your Key Vault holds nothing for the certificate. Only when your organisation's policy requires your own certificate does an administrator import the certificate into your Key Vault. Neologik then copies the certificate, private key included, into Neologik's central Key Vault. Each deployment of the ingress reads the certificate from Neologik's central Key Vault.
+The TLS certificate is separate from the client secrets. Neologik provides and renews the certificate by default. [Where the certificate is kept](TECHNICAL-REFERENCE.md#where-the-certificate-is-kept) in the technical reference says what happens to the certificate and the private key.

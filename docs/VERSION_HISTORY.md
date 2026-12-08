@@ -13,6 +13,7 @@ This document lists the versions of the Neologik onboarding kit. For each versio
 ## Contents
 
 1. [Scripts in this version](#scripts-in-this-version)
+2. [Version 5.2.13](#version-5213)
 2. [Version 5.2.12](#version-5212)
 2. [Version 5.2.11](#version-5211)
 2. [Version 5.2.10](#version-5210)
@@ -71,9 +72,20 @@ The table shows the version that the script reports.
 
 | Script | Version of the script | Purpose |
 |---|---|---|
-| `Install-NeologikEnvironment.ps1` | v5.2.12 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
+| `Install-NeologikEnvironment.ps1` | v5.2.13 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
 
 The scripts for the tasks that follow onboarding (`Grant-NeologikAgentAccess.ps1`, `Export-NeologikCertificate.ps1`, `Register-NeologikResourceProviders.ps1`, `Upgrade-TeamsAppInstallations.ps1` and `Remove-NeologikDirectoryObjects.ps1`) are in the administrator tools repository, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools), from version 5.2.10. That repository holds the version history of those scripts from version 5.2.10. The entries below record the changes to those scripts up to version 5.2.9, the last version of the onboarding kit that held the scripts.
+
+## Version 5.2.13
+
+**Date**: 2026-12-08
+
+This version is on the line of Neologik Platform v5.2. The documents state where the TLS certificate is kept: in the Key Vault of your environment. Neologik keeps no copy. The onboarding script is unchanged apart from the version number.
+
+| Item | Change |
+|---|---|
+| `README.md`, `docs/TECHNICAL-REFERENCE.md`, `docs/FULL-REFERENCE.md` and `docs/secure-overview.md` | The certificate and the private key stay in the Key Vault of your environment, and each deployment of the ingress reads the certificate there. The technical reference states this under **Where the certificate is kept**, and the other documents link to that section |
+| `Install-NeologikEnvironment.ps1` | The version of the onboarding kit is v5.2.13 |
 
 ## Version 5.2.12
 
