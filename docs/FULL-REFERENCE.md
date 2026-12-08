@@ -274,7 +274,7 @@ After the deployment, the Neologik Platform grants the deployment identity one f
 | Client secret of the deployment identity | The onboarding script. The client secret is valid for 365 days | The Key Vault secret `neologik-deployment-service-principle-secret`. After the answer `N` to "Create the storage account and the Key Vault?": the file `NeologikDeploymentSecret-<short name>.json` in the folder of the onboarding script, which only the signed-in user can read | Never printed and never logged. The configuration file holds the expiry date only. After the answer `N`, the file `NeologikDeploymentSecret-<short name>.json` holds the value |
 | Client secret of a deployment service principal that you created | You | The same Key Vault secret | Never. The checkpoint does not hold the value |
 
-The TLS certificate is separate from these secrets. Neologik provides the certificate by default: Neologik obtains the certificate for the host name and renews the certificate, and your Key Vault holds nothing for the certificate. Only when your organisation's policy requires your own certificate does an administrator import the certificate into your Key Vault. Neologik then copies the certificate, private key included, into Neologik's central Key Vault. Each deployment of the ingress reads the certificate from Neologik's central Key Vault.
+The TLS certificate is separate from these secrets. [The TLS certificate](TECHNICAL-REFERENCE.md#the-tls-certificate) in the technical reference says who provides the certificate and where the certificate is kept.
 
 ### A client secret in the answer file
 
