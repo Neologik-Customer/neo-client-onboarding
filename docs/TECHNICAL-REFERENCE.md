@@ -469,8 +469,14 @@ Neologik provides the environment's TLS certificate. Your own certificate is use
 
 | Source | What happens |
 |---|---|
-| A Neologik-managed certificate, the default | Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, proves control of the host name over HTTP at the path `/.well-known/acme-challenge/` of the environment, installs the certificate once the DNS record for the host name points at the environment, and renews the certificate every 60 days. Neologik's central Key Vault holds the certificate and the private key. Where your DNS zone publishes CAA records, a record that allows `sectigo.com` is needed; a zone without CAA records needs no change |
+| A Neologik-managed certificate, the default | Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, proves control of the host name over HTTP at the path `/.well-known/acme-challenge/` of the environment, installs the certificate once the DNS record for the host name points at the environment, and renews the certificate every 60 days. The Key Vault of your environment creates the private key. Where your DNS zone publishes CAA records, a record that allows `sectigo.com` is needed; a zone without CAA records needs no change |
 | Your own certificate, only when your organisation's policy requires it | You provide the certificate by one of the two methods below. [PFX-CERT-GUIDE.md](https://github.com/Neologik-Customer/neo-client-admin-tools/blob/main/docs/PFX-CERT-GUIDE.md) explains how to prepare the PFX file |
+
+### Where the certificate is kept
+
+The certificate and the private key stay in the Key Vault of your environment, as the certificate `keyvault-neo-ingress`. Each deployment of the ingress reads the certificate there. Neologik keeps no copy.
+
+### Your own certificate
 
 Your own certificate must contain the server certificate, the intermediate certificates and the private key.
 
@@ -487,7 +493,7 @@ Neologik recommends this method.
 
 The Key Vault uses the password for the import only. Do not send the `.pfx` file or the password to Neologik.
 
-Neologik then copies the certificate, private key included, from the Key Vault of the environment into Neologik's central Key Vault. Each deployment of the ingress reads the certificate from Neologik's central Key Vault. Azure role-based access control protects Neologik's central Key Vault.
+Neologik then installs the certificate from the Key Vault.
 
 ### Method 2: Upload the files to the deployment storage account
 
@@ -496,7 +502,7 @@ Neologik then copies the certificate, private key included, from the Key Vault o
 3. When you upload a `.pfx` file, store the password of the `.pfx` file in the Key Vault. Name the secret `neologik-deployment-certificate-pfx-secret`.
 4. Tell Neologik which files you uploaded.
 
-A Neologik engineer then imports the certificate into Neologik's central Key Vault. When you uploaded three files, the engineer first builds a PFX file from the three files. The engineer records the password of the PFX file in a Key Vault of Neologik.
+Neologik then checks the files, imports the certificate into the Key Vault of your environment and installs the certificate. Neologik uses the password once and does not store the password. Neologik deletes every working copy of the files once your environment serves the certificate.
 
 ## Troubleshooting
 
