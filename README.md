@@ -110,7 +110,7 @@ The guides for the tasks that follow onboarding are in the administrator tools r
 | Stage | Who acts | What happens |
 |---|---|---|
 | 1. Onboarding | A Global Administrator who is also Owner of the subscription | The Global Administrator runs the onboarding script. The onboarding script creates the Azure resources, the security groups, the deployment identity, the Platform Sign-in application and the agent identity blueprint |
-| 2. Certificate | Neologik | Neologik provides the TLS certificate: Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, installs the certificate once the DNS record points at the environment, and renews the certificate every 60 days. Your administrator imports nothing. Only when your organisation's policy requires your own certificate, and you told Neologik before onboarding, does an administrator import the certificate into the Key Vault. Neologik then copies the certificate, private key included, into Neologik's central Key Vault. Each deployment of the ingress reads the certificate from Neologik's central Key Vault. |
+| 2. Certificate | Neologik | Neologik provides the TLS certificate: Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, installs the certificate once the DNS record points at the environment, and renews the certificate every 60 days. Your administrator imports nothing. Only when your organisation's policy requires your own certificate, and you told Neologik before onboarding, does an administrator import the certificate into the Key Vault |
 | 3. Deployment | Neologik | Neologik deploys each service of the Neologik Platform to your resource group |
 | 4. DNS | The person who manages your DNS | The person creates the DNS record for the host name of the environment |
 | 5. Consent | A Global Administrator | Neologik sends a consent link for each sign-in application. The Global Administrator opens each consent link and gives administrator consent |
@@ -313,7 +313,7 @@ The environment needs a TLS certificate for the host name. Neologik provides the
 
 The Key Vault uses the password for the import only and does not store the password. Do not send the `.pfx` file or the password to Neologik.
 
-Neologik then copies the certificate, private key included, from the Key Vault of the environment into Neologik's central Key Vault. Each deployment of the ingress reads the certificate from Neologik's central Key Vault. Azure role-based access control protects Neologik's central Key Vault.
+[Where the certificate is kept](docs/TECHNICAL-REFERENCE.md#where-the-certificate-is-kept) in the technical reference says what happens to the certificate and the private key.
 
 After the answer `N` to "Create the storage account and the Key Vault?", no Key Vault and no storage account exist at onboarding. Send the `.pfx` file to Neologik by your organisation's secure method, and send the password of the `.pfx` file separately from the `.pfx` file.
 
@@ -323,7 +323,7 @@ When you cannot produce a `.pfx` file, upload three files to the container `cert
 - the server certificate
 - the certificate authority bundle
 
-The completion summary names the deployment storage account. Tell Neologik after the upload. A Neologik engineer then builds a `.pfx` file from the three files. The engineer imports the `.pfx` file into Neologik's central Key Vault. The engineer records the password of the `.pfx` file in a Key Vault of Neologik.
+The completion summary names the deployment storage account. Tell Neologik after the upload.
 
 [The TLS certificate](docs/TECHNICAL-REFERENCE.md#the-tls-certificate) in the technical reference describes the upload.
 
