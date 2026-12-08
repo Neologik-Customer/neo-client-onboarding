@@ -13,6 +13,7 @@ This document lists the versions of the Neologik onboarding kit. For each versio
 ## Contents
 
 1. [Scripts in this version](#scripts-in-this-version)
+2. [Version 5.2.14](#version-5214)
 2. [Version 5.2.13](#version-5213)
 2. [Version 5.2.12](#version-5212)
 2. [Version 5.2.11](#version-5211)
@@ -72,9 +73,20 @@ The table shows the version that the script reports.
 
 | Script | Version of the script | Purpose |
 |---|---|---|
-| `Install-NeologikEnvironment.ps1` | v5.2.13 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
+| `Install-NeologikEnvironment.ps1` | v5.2.14 | Prepares the Azure subscription and the Microsoft Entra tenant for one Neologik Platform environment |
 
 The scripts for the tasks that follow onboarding (`Grant-NeologikAgentAccess.ps1`, `Export-NeologikCertificate.ps1`, `Register-NeologikResourceProviders.ps1`, `Upgrade-TeamsAppInstallations.ps1` and `Remove-NeologikDirectoryObjects.ps1`) are in the administrator tools repository, [neo-client-admin-tools](https://github.com/Neologik-Customer/neo-client-admin-tools), from version 5.2.10. That repository holds the version history of those scripts from version 5.2.10. The entries below record the changes to those scripts up to version 5.2.9, the last version of the onboarding kit that held the scripts.
+
+## Version 5.2.14
+
+**Date**: 2026-12-08
+
+This version is on the line of Neologik Platform v5.2. A Neologik-managed TLS certificate is kept in the AKS cluster of your environment, and in no Key Vault. Your own certificate stays in the Key Vault of your environment. The onboarding script is unchanged apart from the version number.
+
+| Item | Change |
+|---|---|
+| `docs/TECHNICAL-REFERENCE.md` | The section **Where the certificate is kept** states where each kind of certificate is kept |
+| `Install-NeologikEnvironment.ps1` | The version of the onboarding kit is v5.2.14 |
 
 ## Version 5.2.13
 
