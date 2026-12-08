@@ -469,12 +469,17 @@ Neologik provides the environment's TLS certificate. Your own certificate is use
 
 | Source | What happens |
 |---|---|
-| A Neologik-managed certificate, the default | Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, proves control of the host name over HTTP at the path `/.well-known/acme-challenge/` of the environment, installs the certificate once the DNS record for the host name points at the environment, and renews the certificate every 60 days. The Key Vault of your environment creates the private key. Where your DNS zone publishes CAA records, a record that allows `sectigo.com` is needed; a zone without CAA records needs no change |
+| A Neologik-managed certificate, the default | Neologik obtains a certificate for the host name from the certificate authority ZeroSSL, proves control of the host name over HTTP at the path `/.well-known/acme-challenge/` of the environment, installs the certificate once the DNS record for the host name points at the environment, and renews the certificate every 60 days. Each certificate has a new private key. Where your DNS zone publishes CAA records, a record that allows `sectigo.com` is needed; a zone without CAA records needs no change |
 | Your own certificate, only when your organisation's policy requires it | You provide the certificate by one of the two methods below. [PFX-CERT-GUIDE.md](https://github.com/Neologik-Customer/neo-client-admin-tools/blob/main/docs/PFX-CERT-GUIDE.md) explains how to prepare the PFX file |
 
 ### Where the certificate is kept
 
-The certificate and the private key stay in the Key Vault of your environment, as the certificate `keyvault-neo-ingress`. Each deployment of the ingress reads the certificate there. Neologik keeps no copy.
+| Source | Where the certificate and the private key are kept |
+|---|---|
+| A Neologik-managed certificate | In the AKS cluster of your environment, in the secret that the gateway reads. No Key Vault holds the certificate |
+| Your own certificate | In the Key Vault of your environment, as the certificate `keyvault-neo-ingress`. Each deployment of the ingress reads the certificate there |
+
+Neologik keeps no copy of either certificate.
 
 ### Your own certificate
 
